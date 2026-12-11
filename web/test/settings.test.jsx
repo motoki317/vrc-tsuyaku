@@ -1,4 +1,5 @@
 import { render } from '@solidjs/web';
+import { chromium } from 'playwright-core';
 import { flush } from 'solid-js';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createClient } from '../src/client.js';
@@ -155,6 +156,34 @@ test('a failed list refresh retains devices and a successful edit announces Save
   await vi.advanceTimersByTimeAsync(400);
   flush();
   expect(mark.hidden).toBe(true);
+});
+
+test('both cut level sliders align their manual range with the meter', async () => {
+  vi.useRealTimers();
+  state.cutLevel = { min: -100, max: -20 };
+  app.apply(structuredClone(state));
+  flush();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });
+  try {
+    const page = await browser.newPage();
+    for (const flow of ['self', 'world']) {
+      await page.setContent(find('#level-' + flow).outerHTML);
+      await page.addStyleTag({ path: 'src/style.css' });
+      const slider = page.getByRole('slider');
+      expect(await slider.getAttribute('min')).toBe('-100');
+      expect(await slider.getAttribute('max')).toBe('-20');
+      const meter = page.getByRole('meter');
+      expect(await meter.getAttribute('aria-valuemin')).toBe('-100');
+      const { x, width } = await meter.boundingBox();
+      const track = await slider.boundingBox();
+      for (const db of [-100, -21, -20]) {
+        await page.mouse.click(x + width * ((100 + db) / 100), track.y + track.height / 2);
+        expect(await slider.inputValue()).toBe(String(db));
+      }
+    }
+  } finally {
+    await browser.close();
+  }
 });
 
 test.each(['self', 'world'])(

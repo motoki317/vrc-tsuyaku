@@ -96,6 +96,8 @@ function Level({ app, flow, levels }) {
     s.Flows[flowKey[flow]].CutLevel = value;
   });
   const cut = () => app.settings().Flows[flowKey[flow]].CutLevel;
+  const bounds = () => app.state.cutLevel;
+  const meterPercent = db => 100 * (1 - db / bounds().min);
   let manual = -50;
   createEffect(cut, value => {
     if (value) manual = value;
@@ -105,7 +107,7 @@ function Level({ app, flow, levels }) {
   const label = () => flowLabel(app, flow),
     db = () => app.t('value.decibels', { n: value() });
   const hasLevel = () => Number.isFinite(levels()?.[flow]);
-  const shown = () => (hasLevel() ? Math.max(-80, Math.min(0, levels()[flow])) : -80);
+  const shown = () => (hasLevel() ? Math.max(bounds().min, Math.min(0, levels()[flow])) : bounds().min);
   const speaking = () => app.log.speech[flow] === 'open';
   const inactive = () => levels() !== null && !hasLevel() && app.state.flows[flow].state === 'stopped';
   const described = hint => hint + '-' + flow + (field.error() ? ' level-error-' + flow : '');
@@ -141,7 +143,7 @@ function Level({ app, flow, levels }) {
         <div
           class={'level-meter' + (speaking() ? ' speaking' : '')}
           role="meter"
-          aria-valuemin="-80"
+          aria-valuemin={bounds().min}
           aria-valuemax="0"
           aria-label={app.t('label.level', { flow: label() })}
           aria-valuenow={shown()}
@@ -151,14 +153,15 @@ function Level({ app, flow, levels }) {
             state: app.t(speaking() ? 'state.speechActive' : 'state.speechInactive'),
           })}
         >
-          <div class="level-fill" style={{ width: ((shown() + 80) / 80) * 100 + '%' }} />
+          <div class="level-fill" style={{ width: meterPercent(shown()) + '%' }} />
         </div>
         <input
           type="range"
           class="level-slider"
           id={'cut-level-' + flow}
-          min="-80"
-          max="-10"
+          min={bounds().min}
+          max={bounds().max}
+          style={{ '--cut-span': meterPercent(bounds().max) + '%' }}
           step="1"
           value={value()}
           hidden={automatic()}
@@ -169,7 +172,7 @@ function Level({ app, flow, levels }) {
         />
       </div>
       <div class="level-ticks" aria-hidden="true">
-        <span>{app.t('value.decibelsFS', { n: -80 })}</span>
+        <span>{app.t('value.decibelsFS', { n: bounds().min })}</span>
         <span>{app.t('value.decibelsFS', { n: 0 })}</span>
       </div>
       <p class="hint" id={'cut-hint-' + flow} hidden={automatic()}>

@@ -19,6 +19,8 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/glossary"
 )
 
+const SettingsFilename = "settings.yaml"
+
 // MaxSettingsJSONBytes reserves 64 KiB for other settings and 256 bytes per entry for JSON keys, language codes and separators.
 // The cap applies before validation, so language codes can contain JSON escapes.
 // The source word, target word and reading can each use 12 bytes per code point as a JSON surrogate pair.
@@ -132,11 +134,11 @@ func Defaults() Settings {
 	}
 }
 
-// Keep the manual dBFS bounds in sync with the Audio sliders in web/src/audio.jsx.
+// Manual cut levels are in dBFS.
 // Omitted cut levels use zero to retain automatic gain.
 const (
-	minCutLevelDB = -80
-	maxCutLevelDB = -10
+	MinCutLevelDB = -80
+	MaxCutLevelDB = -10
 )
 
 // Validate rejects unsupported languages, invalid destinations and invalid acceptance timestamps.
@@ -156,8 +158,8 @@ func (s Settings) Validate() error {
 		if !catalog.IsTarget(target) {
 			return fmt.Errorf("flows.%s.target: unsupported language %q", name, target)
 		}
-		if cut := s.Flows.CutLevel(name); cut != 0 && !(cut >= minCutLevelDB && cut <= maxCutLevelDB) {
-			return fmt.Errorf("flows.%s.cut_level: must be 0 (automatic) or between %d and %d dBFS", name, minCutLevelDB, maxCutLevelDB)
+		if cut := s.Flows.CutLevel(name); cut != 0 && !(cut >= MinCutLevelDB && cut <= MaxCutLevelDB) {
+			return fmt.Errorf("flows.%s.cut_level: must be 0 (automatic) or between %d and %d dBFS", name, MinCutLevelDB, MaxCutLevelDB)
 		}
 	}
 	if _, err := chatbox.ParseAddress(s.Chatbox.Address); err != nil {
@@ -213,7 +215,7 @@ func ReadFile(dataDir string) ([]byte, error) {
 		return nil, settingsError(dataDir, err)
 	}
 	defer root.Close()
-	b, err := root.ReadFile("settings.yaml")
+	b, err := root.ReadFile(SettingsFilename)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -290,12 +292,12 @@ func writeFile(dataDir string, b []byte) (err error) {
 	if err = errors.Join(writeErr, closeErr); err != nil {
 		return settingsError(dataDir, err)
 	}
-	if err = root.Rename(tmp, "settings.yaml"); err != nil {
+	if err = root.Rename(tmp, SettingsFilename); err != nil {
 		return settingsError(dataDir, err)
 	}
 	return nil
 }
 
 func settingsError(dir string, err error) error {
-	return fmt.Errorf("settings %s: %w", filepath.Join(dir, "settings.yaml"), err)
+	return fmt.Errorf("settings %s: %w", filepath.Join(dir, SettingsFilename), err)
 }

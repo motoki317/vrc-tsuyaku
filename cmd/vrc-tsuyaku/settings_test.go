@@ -112,6 +112,20 @@ func TestExternalSettingsApplyLikePageSave(t *testing.T) {
 	}
 }
 
+func TestCutLevelBoundsAPI(t *testing.T) {
+	response := request(testApp(t), "GET", "/api/state", "")
+	var state struct {
+		CutLevel map[string]float64 `json:"cutLevel"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &state); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]float64{"min": -80, "max": -10}
+	if !reflect.DeepEqual(state.CutLevel, want) {
+		t.Fatalf("cut level bounds = %v, want %v", state.CutLevel, want)
+	}
+}
+
 func TestReadingTimeSettingsAPI(t *testing.T) {
 	a := testApp(t)
 	response := request(a, "GET", "/api/state", "")

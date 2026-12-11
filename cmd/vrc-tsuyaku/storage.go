@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+
+	"github.com/motoki317/vrc-tsuyaku/internal/config"
 )
 
 type openTargetName string
@@ -32,7 +34,7 @@ func (a *app) openTarget(target openTargetName) error {
 		if err != nil {
 			return err
 		}
-		_, err = root.Stat("settings.yaml")
+		_, err = root.Stat(config.SettingsFilename)
 		_ = root.Close()
 		if errors.Is(err, os.ErrNotExist) {
 			a.mu.Lock()
@@ -43,7 +45,7 @@ func (a *app) openTarget(target openTargetName) error {
 		if err != nil {
 			return err
 		}
-		path = filepath.Join(a.dir, "settings.yaml")
+		path = filepath.Join(a.dir, config.SettingsFilename)
 	}
 	return a.open(path)
 }
