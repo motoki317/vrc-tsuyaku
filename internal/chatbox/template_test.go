@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+var defaultReadingTime = NewReadingTime(DefaultReadingBaseSeconds, DefaultReadingFactor)
+
 func TestRender(t *testing.T) {
 	message := Message{Original: "こんにちは", Translation: "Hello", SourceLang: "ja", TargetLang: "en"}
 	for _, tc := range []struct {
@@ -66,7 +68,7 @@ func TestReadingTime(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := Message{Original: tc.original, Translation: tc.translation, SourceLang: "ja", TargetLang: "en"}
-			if got := DefaultReadingTime().Duration(m); got != tc.want {
+			if got := defaultReadingTime.Duration(m); got != tc.want {
 				t.Fatalf("Duration = %s, want %s", got, tc.want)
 			}
 		})
@@ -83,7 +85,7 @@ func TestReadingTimeSettings(t *testing.T) {
 		{ReadingTime{Base: 10 * time.Second, Factor: 1}, 10170 * time.Millisecond, 16 * time.Second},
 		{ReadingTime{Base: time.Second, Factor: 8}, 2360 * time.Millisecond, 49 * time.Second},
 		{ReadingTime{Base: 10 * time.Second, Factor: 8}, 11360 * time.Millisecond, 58 * time.Second},
-		{DefaultReadingTime(), 2340 * time.Millisecond, 14 * time.Second},
+		{defaultReadingTime, 2340 * time.Millisecond, 14 * time.Second},
 	} {
 		if got := tc.reading.Duration(m); got != tc.message {
 			t.Errorf("%+v: Duration = %s, want %s", tc.reading, got, tc.message)
@@ -96,7 +98,6 @@ func TestReadingTimeSettings(t *testing.T) {
 
 func TestReadingTimePageShares(t *testing.T) {
 	m := Message{Original: "こんにちは", Translation: "Hello", SourceLang: "ja", TargetLang: "en"}
-	reading := DefaultReadingTime()
 	for _, tc := range []struct {
 		pages []string
 		want  []time.Duration
@@ -105,7 +106,7 @@ func TestReadingTimePageShares(t *testing.T) {
 		{[]string{"[en] Hello"}, []time.Duration{3700 * time.Millisecond}},
 		{[]string{"猫", "abc"}, []time.Duration{2425 * time.Millisecond, 3275 * time.Millisecond}},
 	} {
-		if got := reading.PageDurations(m, tc.pages); !reflect.DeepEqual(got, tc.want) {
+		if got := defaultReadingTime.PageDurations(m, tc.pages); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("PageDurations(%q) = %v, want %v", tc.pages, got, tc.want)
 		}
 	}

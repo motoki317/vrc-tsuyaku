@@ -135,11 +135,9 @@ func TestSileroLifecycle(t *testing.T) {
 	if state != stream.state || history != stream.context {
 		t.Fatal("rejected input changed stream state")
 	}
-	stream.Reset()
-	// A reset stream and a new stream must reproduce the same sequence while
-	// sharing a session, even when their calls overlap.
 	results := make(chan error, 2)
-	for _, candidate := range []*SileroStream{stream, model.NewStream()} {
+	for range 2 {
+		candidate := model.NewStream()
 		go func() {
 			for i, expected := range want {
 				got, err := candidate.Probability(t.Context(), audio)

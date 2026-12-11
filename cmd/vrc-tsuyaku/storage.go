@@ -58,7 +58,10 @@ func fileCommand(goos, path string) *exec.Cmd {
 }
 
 func openFile(path string) error {
-	cmd := fileCommand(runtime.GOOS, path)
+	return startDetached(fileCommand(runtime.GOOS, path))
+}
+
+func startDetached(cmd *exec.Cmd) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}

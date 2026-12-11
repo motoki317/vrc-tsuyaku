@@ -173,7 +173,7 @@ func (a *app) applySettings(s config.Settings, text settingsText) {
 	}
 	if translatorChanged && a.translator != nil {
 		if err := a.translator.Close(); err != nil {
-			a.emitError("", err)
+			a.emitError(err)
 		}
 		a.translator = nil
 	}

@@ -53,6 +53,8 @@ type flowRun struct {
 	level atomic.Uint64
 }
 
+func (r *flowRun) clearLevel() { r.level.Store(math.Float64bits(math.NaN())) }
+
 // At 1.5 dB per 32 ms window, a sound between two of the page's 100 ms polls
 // reads at most about 5 dB low.
 const levelFallDB = 1.5
@@ -103,7 +105,7 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
 	run := &flowRun{cancel: cancel, done: make(chan struct{}), status: flowState{State: flowStarting}}
-	run.level.Store(math.Float64bits(math.NaN()))
+	run.clearLevel()
 	a.flows[name] = run
 	a.mu.Unlock()
 	a.emit(name, kindState, string(flowStarting))
@@ -140,7 +142,7 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 			a.emit(name, kindState, string(flowRunning))
 			stages.Emit = func(e pipeline.Event) { a.events.publish(name, e) }
 			err = a.runStages(ctx, stages)
-			run.level.Store(math.Float64bits(math.NaN()))
+			run.clearLevel()
 		}
 		if stages.Close != nil {
 			stages.Close()

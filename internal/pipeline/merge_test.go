@@ -141,7 +141,7 @@ func TestWithoutSendRenderFailuresAndEmptyPages(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				s := timedStages([]string{"a", "bad", "c", "d"}, 0)
 				s.Settings = func() PhraseSettings {
-					return PhraseSettings{ReadingTime: chatbox.DefaultReadingTime(), SourceLang: "ja", TargetLang: "en", Template: "{{.Translation}}"}
+					return PhraseSettings{ReadingTime: defaultReadingTime, SourceLang: "ja", TargetLang: "en", Template: "{{.Translation}}"}
 				}
 				s.Translate = func(_ context.Context, text string, _ PhraseSettings) (string, error) {
 					if text == "bad" {
@@ -212,7 +212,7 @@ func TestWithoutSendEmptyRenderKeepsReadingTime(t *testing.T) {
 			if i > 0 {
 				time.Sleep(1500 * time.Millisecond)
 			}
-			if err := d.show(t.Context(), uint64(i+1), "{{.Original}}", chatbox.DefaultReadingTime(), chatbox.Message{Original: text}, time.Now()); err != nil {
+			if err := d.show(t.Context(), uint64(i+1), "{{.Original}}", defaultReadingTime, chatbox.Message{Original: text}, time.Now()); err != nil {
 				t.Fatal(err)
 			}
 		}

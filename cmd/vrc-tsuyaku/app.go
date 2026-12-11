@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"math"
 	"runtime"
 	"runtime/debug"
 	"sync"
@@ -110,13 +109,13 @@ func newApp(ctx context.Context, dir string) (*app, error) {
 		if err != nil {
 			state.Error = withDataDirHint(err).Error()
 			state.Code = errcode.Of(err)
-			a.emitError("", err)
+			a.emitError(err)
 		}
 		a.artifacts[artifact.ID] = state
 	}
 	for _, name := range config.FlowNames() {
 		run := &flowRun{status: flowState{State: flowStopped}}
-		run.level.Store(math.Float64bits(math.NaN()))
+		run.clearLevel()
 		a.flows[name] = run
 	}
 	return a, nil

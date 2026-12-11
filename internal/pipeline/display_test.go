@@ -45,7 +45,7 @@ func TestDisplayReadingTime(t *testing.T) {
 				r := displayRecord{start: time.Now()}
 				d := display{send: r.send, emit: func(Event) {}}
 				for _, text := range []string{tc.first, tc.second} {
-					if err := d.show(t.Context(), 1, "{{.Original}}", chatbox.DefaultReadingTime(), chatbox.Message{Original: text}, time.Now()); err != nil {
+					if err := d.show(t.Context(), 1, "{{.Original}}", defaultReadingTime, chatbox.Message{Original: text}, time.Now()); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -67,7 +67,7 @@ func TestDisplayReplacementAfterWrite(t *testing.T) {
 		}
 		m := chatbox.Message{Original: "こんにちは", Translation: "Hello", SourceLang: "ja", TargetLang: "en"}
 		for _, format := range []string{"{{.Original}}", "{{.Translation}}"} {
-			if err := d.show(t.Context(), 1, format, chatbox.DefaultReadingTime(), m, time.Now()); err != nil {
+			if err := d.show(t.Context(), 1, format, defaultReadingTime, m, time.Now()); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -92,7 +92,7 @@ func TestDisplayJoinBoundaryAfterWrite(t *testing.T) {
 		} {
 			time.Sleep(tc.sinceWrite)
 			m := chatbox.Message{Original: tc.text, SourceLang: "en"}
-			if err := d.show(t.Context(), uint64(i+1), "{{.Original}}", chatbox.DefaultReadingTime(), m, r.start); err != nil {
+			if err := d.show(t.Context(), uint64(i+1), "{{.Original}}", defaultReadingTime, m, r.start); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -108,7 +108,7 @@ func TestDisplayMinimumAfterJoinedWrite(t *testing.T) {
 			if i == 1 {
 				time.Sleep(2 * time.Second)
 			}
-			if err := d.show(t.Context(), uint64(i+1), format, chatbox.DefaultReadingTime(), chatbox.Message{Original: "a"}, time.Now()); err != nil {
+			if err := d.show(t.Context(), uint64(i+1), format, defaultReadingTime, chatbox.Message{Original: "a"}, time.Now()); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -120,9 +120,9 @@ func TestDisplayUsesPhraseReadingTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := timedStages([]string{"a", "b", "c"}, 0)
 		settings := []PhraseSettings{
-			{Template: "{{.Original}}", ReadingTime: chatbox.DefaultReadingTime()},
+			{Template: "{{.Original}}", ReadingTime: defaultReadingTime},
 			{Template: "[{{.Original}}]", ReadingTime: chatbox.ReadingTime{Base: 3 * time.Second, Factor: 1.5}},
-			{Template: "{{.Original}}", ReadingTime: chatbox.DefaultReadingTime()},
+			{Template: "{{.Original}}", ReadingTime: defaultReadingTime},
 		}
 		s.Settings = func() PhraseSettings {
 			next := settings[0]
@@ -147,7 +147,7 @@ func TestDisplayMergeAndChain(t *testing.T) {
 			if i == 1 || i == 2 {
 				time.Sleep(time.Second)
 			}
-			if err := d.show(t.Context(), 1, "{{.Original}}", chatbox.DefaultReadingTime(), chatbox.Message{Original: text}, time.Now()); err != nil {
+			if err := d.show(t.Context(), 1, "{{.Original}}", defaultReadingTime, chatbox.Message{Original: text}, time.Now()); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -181,7 +181,7 @@ func TestDisplayDoesNotMerge(t *testing.T) {
 					first, second := tc.firstLang, tc.secondLang
 					first.Original = tc.first
 					second.Original, second.Translation = tc.second, tc.second
-					if err := d.show(t.Context(), 1, "{{.Original}}", chatbox.DefaultReadingTime(), first, time.Now()); err != nil {
+					if err := d.show(t.Context(), 1, "{{.Original}}", defaultReadingTime, first, time.Now()); err != nil {
 						t.Fatal(err)
 					}
 					time.Sleep(tc.idle)
@@ -189,7 +189,7 @@ func TestDisplayDoesNotMerge(t *testing.T) {
 					if format == "" {
 						format = "{{.Original}}"
 					}
-					if err := d.show(t.Context(), 2, format, chatbox.DefaultReadingTime(), second, time.Now()); err != nil {
+					if err := d.show(t.Context(), 2, format, defaultReadingTime, second, time.Now()); err != nil {
 						t.Fatal(err)
 					}
 					if merges := log.ofKind("merged"); len(merges) != 0 {
@@ -219,7 +219,7 @@ func TestDisplayFailedJoinedRender(t *testing.T) {
 				a := strings.Repeat("a", 100)
 				format := `{{if gt (len .Original) 100}}` + joined + `{{else}}{{.Original}}{{end}}`
 				for _, text := range []string{a, "b"} {
-					if err := d.show(t.Context(), 1, format, chatbox.DefaultReadingTime(), chatbox.Message{Original: text}, time.Now()); err != nil {
+					if err := d.show(t.Context(), 1, format, defaultReadingTime, chatbox.Message{Original: text}, time.Now()); err != nil {
 						t.Fatalf("joined render failure became a template error: %v", err)
 					}
 				}
@@ -243,7 +243,7 @@ func TestDisplayMaximumWait(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				r := displayRecord{start: time.Now()}
 				d := display{send: r.send, emit: func(Event) {}}
-				if err := d.show(t.Context(), 1, "{{.Original}}", chatbox.DefaultReadingTime(), chatbox.Message{Original: strings.Repeat("a", 144)}, time.Now()); err != nil {
+				if err := d.show(t.Context(), 1, "{{.Original}}", defaultReadingTime, chatbox.Message{Original: strings.Repeat("a", 144)}, time.Now()); err != nil {
 					t.Fatal(err)
 				}
 				if err := d.show(t.Context(), 1, "{{.Original}}", chatbox.ReadingTime{Base: time.Second, Factor: 1}, chatbox.Message{Original: tc.second}, r.start.Add(-7*time.Second)); err != nil {
@@ -261,7 +261,7 @@ func TestDisplayBacklog(t *testing.T) {
 		const translationTime = 8 * time.Second
 		s.Source = fakeSource(20, func() { time.Sleep(translationTime) })
 		s.Settings = func() PhraseSettings {
-			return PhraseSettings{ReadingTime: chatbox.DefaultReadingTime(), Template: "{{.Translation}}"}
+			return PhraseSettings{ReadingTime: defaultReadingTime, Template: "{{.Translation}}"}
 		}
 		s.Translate = func(context.Context, string, PhraseSettings) (string, error) {
 			time.Sleep(translationTime)
@@ -296,7 +296,7 @@ func TestDisplaySkippedPhrasePreservesMessage(t *testing.T) {
 				originals := []string{a, skipped, "b", last}
 				s := timedStages(originals, 0)
 				s.Settings = func() PhraseSettings {
-					return PhraseSettings{ReadingTime: chatbox.DefaultReadingTime(), Template: `{{if eq .Original "bad"}}{{index .Translation 1000}}{{else if eq .Original "blank"}} {{else}}{{.Original}}{{end}}`}
+					return PhraseSettings{ReadingTime: defaultReadingTime, Template: `{{if eq .Original "bad"}}{{index .Translation 1000}}{{else if eq .Original "blank"}} {{else}}{{.Original}}{{end}}`}
 				}
 				r := displayRecord{start: time.Now()}
 				s.Send = r.send
@@ -327,7 +327,7 @@ func TestDisplayCancellationDuringReadingTime(t *testing.T) {
 		s := fakeStages()
 		s.Source = fakeSource(2, nil)
 		s.Settings = func() PhraseSettings {
-			return PhraseSettings{ReadingTime: chatbox.DefaultReadingTime(), Template: "{{.Translation}}"}
+			return PhraseSettings{ReadingTime: defaultReadingTime, Template: "{{.Translation}}"}
 		}
 		s.Translate = func(context.Context, string, PhraseSettings) (string, error) { return strings.Repeat("a", 100), nil }
 		r := displayRecord{start: time.Now()}
@@ -369,7 +369,7 @@ func TestDisplayStateEndsWithRun(t *testing.T) {
 			s := fakeStages()
 			s.Source = fakeSource(1, nil)
 			s.Settings = func() PhraseSettings {
-				return PhraseSettings{ReadingTime: chatbox.DefaultReadingTime(), Template: "{{.Translation}}"}
+				return PhraseSettings{ReadingTime: defaultReadingTime, Template: "{{.Translation}}"}
 			}
 			s.Translate = func(context.Context, string, PhraseSettings) (string, error) { return text, nil }
 			s.Send = r.send
