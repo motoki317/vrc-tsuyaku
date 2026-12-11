@@ -60,6 +60,47 @@ class ReferenceTests(unittest.TestCase):
             constructor.assert_not_called()
         self.assertEqual(self.output.read_bytes(), b"keep")
 
+    def test_reference_is_absent_between_clips(self):
+        manifest = self.manifest("manifest.jsonl", [{"id": clip, "text": clip} for clip in ("a", "b")])
+        for clip in ("a", "b"):
+            self.wav(clip)
+
+        def hypotheses():
+            yield "a", [], []
+            self.assertFalse(self.output.exists())
+            yield "b", [], []
+
+        with patch("write_reference.HaasFullOnnx") as constructor:
+            constructor.return_value.transcribe.side_effect = hypotheses()
+            write_reference(self.directory, "encoder.onnx", [manifest], self.directory, self.output)
+
+    def test_concurrent_publisher_keeps_destination(self):
+        manifest = self.manifest("manifest.jsonl", [{"id": "a", "text": "a"}])
+        self.wav("a")
+
+        def publish_during_inference(_):
+            with self.output.open("xb") as winner:
+                winner.write(b"winner")
+            return "a", [], []
+
+        with patch("write_reference.HaasFullOnnx") as constructor:
+            constructor.return_value.transcribe.side_effect = publish_during_inference
+            with self.assertRaises(FileExistsError):
+                write_reference(self.directory, "encoder.onnx", [manifest], self.directory, self.output)
+        self.assertEqual(self.output.read_bytes(), b"winner")
+
+    def test_link_failure_explains_output_requirement(self):
+        manifest = self.manifest("manifest.jsonl", [{"id": "a", "text": "a"}])
+        self.wav("a")
+        with patch("write_reference.HaasFullOnnx") as constructor, patch(
+            "write_reference.os.link", side_effect=OSError("operation not supported")
+        ):
+            constructor.return_value.transcribe.return_value = ("a", [], [])
+            with self.assertRaisesRegex(OSError, "operation not supported") as error:
+                write_reference(self.directory, "encoder.onnx", [manifest], self.directory, self.output)
+        self.assertIn("supports hard links", " ".join(getattr(error.exception, "__notes__", [])))
+        self.assertFalse(self.output.exists())
+
     def test_failed_inference_removes_partial_reference(self):
         manifest = self.manifest("manifest.jsonl", [{"id": "a", "text": "a"}, {"id": "b", "text": "b"}])
         for clip in ("a", "b"):
@@ -88,14 +129,14 @@ class ReferenceTests(unittest.TestCase):
 
         @contextmanager
         def fail_on_close(*args, **kwargs):
-            with real_open(self.output, *args, **kwargs) as destination:
+            with real_open(*args, **kwargs) as destination:
                 yield destination
             raise OSError("close failed")
 
-        def open_file(path, *args, **kwargs):
-            if path == self.output:
-                return fail_on_close(*args, **kwargs)
-            return real_open(path, *args, **kwargs)
+        def open_file(path, mode="r", **kwargs):
+            if path.name == self.output.name:
+                return fail_on_close(path, mode, **kwargs)
+            return real_open(path, mode, **kwargs)
 
         with patch.object(Path, "open", autospec=True, side_effect=open_file):
             with patch("write_reference.HaasFullOnnx") as constructor:

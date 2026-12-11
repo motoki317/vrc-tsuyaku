@@ -9,6 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: pipx install uv==0.13.7
+      - run: uv run --locked python -m unittest discover -v
+        working-directory: tools/haas-export
+
   go:
     runs-on: ubuntu-latest
     steps:
