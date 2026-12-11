@@ -939,7 +939,7 @@ func TestDirectoryAndErrors(t *testing.T) {
 		}
 	}
 	var out bytes.Buffer
-	if err := run(t.Context(), []string{"-ort", "file"}, &out, &out); err == nil {
+	if err := run(t.Context(), []string{"-ort", "file"}, &out, &out, (*app).close); err == nil {
 		t.Fatal("accepted ORT override")
 	}
 }

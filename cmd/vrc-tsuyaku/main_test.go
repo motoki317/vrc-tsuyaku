@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -98,8 +99,10 @@ func TestRunExit(t *testing.T) {
 		name          string
 		interrupt     bool
 		blockedOutput bool
+		closeErr      error
 	}{
 		{name: "exit"},
+		{name: "app cleanup failure", closeErr: errors.New("app cleanup failed")},
 		{name: "interrupt", interrupt: true},
 		{name: "exit with blocked console", blockedOutput: true},
 		{name: "interrupt with blocked console", interrupt: true, blockedOutput: true},
@@ -136,7 +139,9 @@ func TestRunExit(t *testing.T) {
 			joining := time.Now()
 			go func() {
 				defer close(done)
-				runErr = run(ctx, []string{"-data-dir", dir}, out, &errout)
+				runErr = run(ctx, []string{"-data-dir", dir}, out, &errout, func(a *app) error {
+					return errors.Join(a.close(), tc.closeErr)
+				})
 			}()
 			t.Cleanup(func() {
 				cancel()
@@ -232,8 +237,8 @@ func TestRunExit(t *testing.T) {
 			release()
 			select {
 			case <-done:
-				if runErr != nil {
-					t.Fatalf("run returned an error: %v", runErr)
+				if !errors.Is(runErr, tc.closeErr) {
+					t.Fatalf("run returned %v, want %v", runErr, tc.closeErr)
 				}
 			case <-time.After(5 * time.Second):
 				t.Fatal("run did not stop after shutdown")
@@ -280,7 +285,7 @@ func TestRunEventStreamExit(t *testing.T) {
 	dir := t.TempDir()
 	go func() {
 		defer close(done)
-		runErr = run(ctx, []string{"-data-dir", dir}, out, io.Discard)
+		runErr = run(ctx, []string{"-data-dir", dir}, out, io.Discard, (*app).close)
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -380,7 +385,7 @@ func TestRunInstanceStartup(t *testing.T) {
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
-				runErr = run(ctx, []string{"-data-dir", dir}, out, &errout)
+				runErr = run(ctx, []string{"-data-dir", dir}, out, &errout, (*app).close)
 			}()
 			t.Cleanup(func() {
 				cancel()

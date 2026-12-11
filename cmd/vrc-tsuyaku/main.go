@@ -24,13 +24,13 @@ import (
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
+	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr, (*app).close); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, args []string, out, errout io.Writer) (err error) {
+func run(ctx context.Context, args []string, out, errout io.Writer, closeApp func(*app) error) (err error) {
 	if len(args) > 0 && args[0] == "record" {
 		return record(ctx, args[1:], out, errout)
 	}
@@ -67,7 +67,7 @@ func run(ctx context.Context, args []string, out, errout io.Writer) (err error) 
 		// Selecting text in a Windows console can block writes, so cleanup cannot wait for this one.
 		go fmt.Fprintln(out, consoleExiting)
 		// Keep Exit available until model and download cleanup finishes.
-		_ = a.close()
+		err = errors.Join(err, closeApp(a))
 		// Give event streams time to flush the exit record so the page knows the app is shutting down.
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
