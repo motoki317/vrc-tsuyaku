@@ -286,7 +286,6 @@ export function createClient() {
           await response.body.cancel();
           return;
         }
-        failures = 0;
         const liveSince = Date.now() - 500;
         try {
           await refresh();
@@ -294,6 +293,7 @@ export function createClient() {
           await response.body.cancel();
           throw e;
         }
+        failures = 0;
         let buffered = '';
         for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
           buffered += chunk;

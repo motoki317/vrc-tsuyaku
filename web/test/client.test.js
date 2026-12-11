@@ -276,3 +276,21 @@ test('a failed initial snapshot releases the open stream before retrying', async
   await vi.advanceTimersByTimeAsync(4000);
   await running;
 });
+
+test('three consecutive snapshot failures cancel each stream and exit', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const cancel = vi.fn();
+  request.mockImplementation(path =>
+    path === '/api/events' ? new Response(new ReadableStream({ cancel })) : response({}, 500),
+  );
+  const running = app.listen();
+  await settle();
+  for (let attempt = 1; attempt < 3; attempt++) {
+    expect(cancel).toHaveBeenCalledTimes(attempt);
+    expect(app.phase()).toBe('');
+    await vi.advanceTimersByTimeAsync(2000);
+  }
+  expect(cancel).toHaveBeenCalledTimes(3);
+  expect(app.phase()).toBe('exited');
+  await running;
+});
