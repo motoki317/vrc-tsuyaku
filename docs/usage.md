@@ -1,21 +1,17 @@
-# Using VRC Tsuyaku
+# Adjust audio and chatbox messages
 
-## Others' voices
+## Pick up a quiet voice
 
-"Others' voices" hears everything that VRChat plays, so it also translates songs with vocals and video players.
+Open Settings → Audio and watch the meter while the person speaks. If it barely moves, raise your microphone level in Windows or the voice volume in VRChat.
 
-## Audio level
+![Audio meters for My voice and Others' voices](assets/audio.png)
 
-!["My voice" and "Others' voices" in Settings → Audio, each with a level meter](assets/audio.png)
+If a louder speaker drowns out a quieter one, turn off [Automatic](reference/settings.md#automatic) for that input. Try a [cut level](reference/settings.md#cut-level) of −70 dB.
 
-"Automatic" adjusts its gain to the louder voice, so the app can miss a quiet talker while someone louder also talks. In that case, turn "Automatic" off and drag the slider to about −70 dB. There the app ignores almost nothing and amplifies quiet sound the most.
+“Others' voices” hears everything VRChat plays, including songs and videos.
 
-If speech hardly moves the meter, no setting helps. Raise the microphone's level in Windows, or the voice volume in VRChat.
+## Give readers more time
 
-## Chatbox message
+In Settings → Chatbox, adjust the [minimum message display time](reference/settings.md#minimum-message-display-time). Use the preview to see how long each page stays visible.
 
-![Settings → Chatbox, with a preview of the message](assets/chatbox.png)
-
-A new message replaces the one in your chatbox, so the app waits a minimum display time before it sends the next one. With the default settings, the app sends a message at most about 14 seconds after its translation, even if the previous message's minimum display time has not ended.
-
-Each viewer's VRChat hides a message after a time that the viewer set in VRChat, 60 seconds at most, even when the minimum display time is longer.
+![Chatbox settings with a message preview](assets/chatbox.png)

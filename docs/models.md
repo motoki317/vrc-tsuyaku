@@ -27,8 +27,8 @@ Article 5(4) applies when other players read your translations in the chatbox. T
 
 ## Downloads, storage and network
 
-- The app downloads nothing until you press a download button. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) lists where each download comes from.
-- Apart from downloads, the app's only internet request checks GitHub for a new release when the app starts.
+- Downloads start only at your request. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) lists where each download comes from.
+- The only other internet request checks GitHub for updates once per launch.
 - The app sends chatbox messages over OSC to the address in Settings → Chatbox, `127.0.0.1:9000` by default.
 - The page and `llama-server` listen only on `127.0.0.1`, so other computers cannot reach them.
-- The app keeps its settings and downloads in the executable's folder or the one that `-data-dir` names, and writes nowhere else. It writes no transcripts to disk.
+- Settings and downloads stay beside the executable unless you set `-data-dir`. The app writes nowhere else and never saves transcripts.
