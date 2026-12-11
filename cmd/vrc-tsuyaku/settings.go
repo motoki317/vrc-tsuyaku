@@ -43,7 +43,7 @@ func (a *app) statSettings() settingsFileState {
 		return settingsFileState{error: err.Error()}
 	}
 	defer root.Close()
-	info, err := root.Stat("settings.yaml")
+	info, err := root.Stat(config.SettingsFilename)
 	if errors.Is(err, os.ErrNotExist) {
 		return settingsFileState{}
 	}

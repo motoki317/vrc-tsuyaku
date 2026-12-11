@@ -19,6 +19,8 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/glossary"
 )
 
+const SettingsFilename = "settings.yaml"
+
 // MaxSettingsJSONBytes reserves 64 KiB for other settings and 256 bytes per entry for JSON keys, language codes and separators.
 // The cap applies before validation, so language codes can contain JSON escapes.
 // The source word, target word and reading can each use 12 bytes per code point as a JSON surrogate pair.
@@ -213,7 +215,7 @@ func ReadFile(dataDir string) ([]byte, error) {
 		return nil, settingsError(dataDir, err)
 	}
 	defer root.Close()
-	b, err := root.ReadFile("settings.yaml")
+	b, err := root.ReadFile(SettingsFilename)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -290,12 +292,12 @@ func writeFile(dataDir string, b []byte) (err error) {
 	if err = errors.Join(writeErr, closeErr); err != nil {
 		return settingsError(dataDir, err)
 	}
-	if err = root.Rename(tmp, "settings.yaml"); err != nil {
+	if err = root.Rename(tmp, SettingsFilename); err != nil {
 		return settingsError(dataDir, err)
 	}
 	return nil
 }
 
 func settingsError(dir string, err error) error {
-	return fmt.Errorf("settings %s: %w", filepath.Join(dir, "settings.yaml"), err)
+	return fmt.Errorf("settings %s: %w", filepath.Join(dir, SettingsFilename), err)
 }
