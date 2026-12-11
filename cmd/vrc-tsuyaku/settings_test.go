@@ -75,7 +75,7 @@ func TestExternalSettingsApplyLikePageSave(t *testing.T) {
 			case "glossary-missing":
 				s.Glossary = nil
 			}
-			if err := config.Save(a.dir, s); err != nil {
+			if _, err := config.Save(a.dir, s); err != nil {
 				t.Fatal(err)
 			}
 			before, err := os.ReadFile(filepath.Join(a.dir, "settings.yaml"))
@@ -281,7 +281,9 @@ func TestSettingsSaveRejectsUnobservedExternalChange(t *testing.T) {
 	for _, tc := range []struct {
 		name, external string
 		invalid        bool
+		sameStamp      bool
 	}{
+		{name: "whitespace only", sameStamp: true},
 		{name: "valid", external: "ui: {language: ja}\nflows: {world: {target: ko}}\n"},
 		{name: "invalid", external: "ui: {language: invalid}\n", invalid: true},
 	} {
@@ -301,10 +303,25 @@ func TestSettingsSaveRejectsUnobservedExternalChange(t *testing.T) {
 			}
 			before := a.statSettings()
 			path := filepath.Join(a.dir, "settings.yaml")
-			if err := os.WriteFile(path, []byte(tc.external), 0o600); err != nil {
+			external := tc.external
+			if tc.sameStamp {
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				external = strings.TrimSuffix(string(data), "\n") + " "
+			}
+			if err := os.WriteFile(path, []byte(external), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if a.statSettings().size == before.size {
+			if tc.sameStamp {
+				if err := os.Chtimes(path, before.modified, before.modified); err != nil {
+					t.Fatal(err)
+				}
+				if a.statSettings() != before {
+					t.Fatal("external edit changed the file stamp")
+				}
+			} else if a.statSettings().size == before.size {
 				t.Fatal("external edit did not change the file size")
 			}
 			stale := cloneSettings(initial)
@@ -323,7 +340,7 @@ func TestSettingsSaveRejectsUnobservedExternalChange(t *testing.T) {
 			if err := json.Unmarshal(w.Body.Bytes(), &failure); err != nil || failure.Code != "settings_changed" {
 				t.Fatal("missing settings_changed code", failure, err)
 			}
-			if data, err := os.ReadFile(path); err != nil || string(data) != tc.external {
+			if data, err := os.ReadFile(path); err != nil || string(data) != external {
 				t.Fatal("stale save overwrote the external edit", string(data), err)
 			}
 			w = request(a, "GET", "/api/state", "")
@@ -342,8 +359,10 @@ func TestSettingsSaveRejectsUnobservedExternalChange(t *testing.T) {
 					t.Fatal("invalid external edit did not set settingsError", state.SettingsError)
 				}
 			} else {
-				want = config.Defaults()
-				want.UI.Language, want.Flows.World.Target = "ja", "ko"
+				if !tc.sameStamp {
+					want = config.Defaults()
+					want.UI.Language, want.Flows.World.Target = "ja", "ko"
+				}
 				kind, text = "settings", "reloaded"
 				if state.SettingsError != "" {
 					t.Fatal(state.SettingsError)
@@ -425,5 +444,34 @@ func TestStopWithInvalidExternalSettings(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestConflictingSettingsPutAfterCancellation(t *testing.T) {
+	a := testApp(t)
+	initial := cloneSettings(a.settings)
+	body, err := json.Marshal(initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	external := "ui: {language: ja}\n"
+	path := filepath.Join(a.dir, "settings.yaml")
+	if err := os.WriteFile(path, []byte(external), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.cancel()
+	before, _ := a.events.after(0)
+	if w := request(a, "PUT", "/api/settings", string(body)); w.Code != http.StatusConflict {
+		t.Fatalf("stale PUT returned %d, want 409", w.Code)
+	}
+	if !reflect.DeepEqual(a.settings, initial) || a.settingsError != "" {
+		t.Error("stale PUT changed settings during shutdown", a.settings, a.settingsError)
+	}
+	after, _ := a.events.after(0)
+	if len(after) != len(before) {
+		t.Error("stale PUT emitted an event during shutdown", after)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != external {
+		t.Fatal("stale PUT replaced the external edit", string(data), err)
 	}
 }

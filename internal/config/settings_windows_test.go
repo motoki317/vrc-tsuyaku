@@ -11,7 +11,7 @@ import (
 func TestSaveWithOpenFile(t *testing.T) {
 	dir := t.TempDir()
 	old := Defaults()
-	if err := Save(dir, old); err != nil {
+	if _, err := Save(dir, old); err != nil {
 		t.Fatal(err)
 	}
 	path, err := windows.UTF16PtrFromString(filepath.Join(dir, "settings.yaml"))
@@ -29,7 +29,7 @@ func TestSaveWithOpenFile(t *testing.T) {
 	}()
 	next := Defaults()
 	next.Flows.Self.Enabled = false
-	if err = Save(dir, next); err == nil {
+	if _, err = Save(dir, next); err == nil {
 		t.Fatal("replaced file held without delete sharing")
 	}
 	got, err := Load(dir)
@@ -40,7 +40,7 @@ func TestSaveWithOpenFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	handle = windows.InvalidHandle
-	if err = Save(dir, next); err != nil {
+	if _, err = Save(dir, next); err != nil {
 		t.Fatal(err)
 	}
 }

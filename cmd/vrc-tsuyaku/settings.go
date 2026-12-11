@@ -1,10 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"errors"
 	"maps"
 	"os"
-	"reflect"
 	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
@@ -55,14 +56,16 @@ func (a *app) statSettings() settingsFileState {
 
 // Callers must hold operations so a poll cannot mistake an app write for an external edit.
 func (a *app) writeSettings(s config.Settings) error {
-	if err := config.Save(a.dir, s); err != nil {
+	written, err := config.Save(a.dir, s)
+	if err != nil {
 		return err
 	}
 	stamp := a.statSettings()
-	saved, err := config.Load(a.dir)
+	saved, err := config.ReadFile(a.dir)
 	// An external writer can replace the file between Save and Stat.
-	if err == nil && reflect.DeepEqual(saved, cloneSettings(s)) && stamp == a.statSettings() {
+	if err == nil && bytes.Equal(saved, written) && stamp == a.statSettings() {
 		a.settingsFile = stamp
+		a.fileDigest = sha256.Sum256(written)
 	}
 	a.mu.Lock()
 	a.settingsError = ""
@@ -88,18 +91,27 @@ func (a *app) watchSettings() {
 }
 
 func (a *app) reloadSettingsLocked() {
-	if a.ctx.Err() != nil {
-		return
-	}
 	stamp := a.statSettings()
 	if stamp == a.settingsFile {
 		return
 	}
-	s, err := config.Load(a.dir)
+	data, err := config.ReadFile(a.dir)
+	a.reloadSettingsFile(stamp, data, err)
+}
+
+func (a *app) reloadSettingsFile(stamp settingsFileState, data []byte, err error) {
+	if a.ctx.Err() != nil {
+		return
+	}
+	var s config.Settings
+	if err == nil {
+		s, err = config.Decode(a.dir, data)
+	}
 	if stamp != a.statSettings() {
 		return
 	}
 	a.settingsFile = stamp
+	a.fileDigest = sha256.Sum256(data)
 	if err != nil {
 		message := withDataDirHint(err).Error()
 		a.mu.Lock()
@@ -123,9 +135,14 @@ func cloneSettings(s config.Settings) config.Settings {
 func (a *app) saveSettings(s config.Settings) error {
 	a.operations.Lock()
 	defer a.operations.Unlock()
-	if a.statSettings() != a.settingsFile {
-		a.reloadSettingsLocked()
+	stamp := a.statSettings()
+	data, err := config.ReadFile(a.dir)
+	if stamp != a.settingsFile || (err == nil && sha256.Sum256(data) != a.fileDigest) || stamp != a.statSettings() {
+		a.reloadSettingsFile(stamp, data, err)
 		return errcode.With(errcode.SettingsChanged, errors.New("settings changed on disk: reload and retry"))
+	}
+	if err != nil {
+		return err
 	}
 	s = a.preserveControls(s)
 	if err := a.writeSettings(s); err != nil {

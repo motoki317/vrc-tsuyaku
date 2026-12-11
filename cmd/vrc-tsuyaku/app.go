@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"runtime"
 	"runtime/debug"
@@ -36,6 +37,7 @@ type app struct {
 	settings      config.Settings
 	settingsError string
 	settingsFile  settingsFileState
+	fileDigest    [sha256.Size]byte
 	artifacts     map[string]artifactState
 	flows         map[config.Flow]*flowRun
 	events        events
@@ -88,7 +90,12 @@ func newApp(ctx context.Context, dir string) (*app, error) {
 	a.prepare = a.prepareModels
 	a.downloadArtifact = manager.Download
 	a.settingsFile = a.statSettings()
-	settings, loadErr := config.Load(dir)
+	data, loadErr := config.ReadFile(dir)
+	a.fileDigest = sha256.Sum256(data)
+	var settings config.Settings
+	if loadErr == nil {
+		settings, loadErr = config.Decode(dir, data)
+	}
 	if loadErr != nil {
 		settings = config.Defaults()
 		a.settingsError = withDataDirHint(loadErr).Error()
