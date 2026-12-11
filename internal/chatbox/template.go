@@ -31,10 +31,6 @@ type ReadingTime struct {
 	Factor float64
 }
 
-func DefaultReadingTime() ReadingTime {
-	return NewReadingTime(DefaultReadingBaseSeconds, DefaultReadingFactor)
-}
-
 func NewReadingTime(baseSeconds, factor float64) ReadingTime {
 	return ReadingTime{Base: time.Duration(baseSeconds * float64(time.Second)), Factor: factor}
 }
