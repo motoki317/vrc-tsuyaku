@@ -103,7 +103,7 @@ func (a *app) watchInstances() {
 			case <-ticker.C:
 				if err := a.refreshInstances(); err != nil {
 					if text := err.Error(); text != lastError {
-						a.emitError("", err)
+						a.emitError(err)
 						lastError = text
 					}
 				} else {
@@ -231,7 +231,7 @@ func (a *app) stopOther(row instanceRow) {
 	}
 	if free {
 		if err := a.refreshInstances(); err != nil {
-			a.emitError("", err)
+			a.emitError(err)
 		}
 		return
 	}

@@ -123,17 +123,10 @@ func dataDirectory(override string) (string, error) {
 }
 
 func openBrowser(url string) error {
-	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url)
-	} else {
-		cmd = exec.Command("xdg-open", url)
+		return startDetached(exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url))
 	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() { _ = cmd.Wait() }()
-	return nil
+	return startDetached(exec.Command("xdg-open", url))
 }
 
 func withDataDirHint(err error) error {

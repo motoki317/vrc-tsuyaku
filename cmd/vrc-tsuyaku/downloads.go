@@ -79,14 +79,9 @@ func (a *app) deleteDownload(id string) error {
 		}
 	}
 	err := a.downloads.Remove(id, runtime.GOOS)
-	state.Progress = download.Progress{}
-	state.Error = ""
-	state.Code = ""
-	if err == nil {
-		state.State = artifactMissing
-	} else {
-		// RemoveAll can delete some files before an OS error. Do not reuse the remainder.
-		state.State = artifactMissing
+	// RemoveAll can delete some files before an OS error. Do not reuse the remainder.
+	state = artifactState{Artifact: state.Artifact, State: artifactMissing}
+	if err != nil {
 		state.Error = withDataDirHint(err).Error()
 		state.Code = errcode.Of(err)
 	}
@@ -170,7 +165,7 @@ func (a *app) startDownload(id string, accept bool) error {
 		a.artifacts[id] = state
 		a.mu.Unlock()
 		if err != nil {
-			a.emitError("", err)
+			a.emitError(err)
 		}
 		a.emit("", kindDownload, id)
 		if state.State == artifactInstalled {
