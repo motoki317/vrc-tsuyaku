@@ -20,12 +20,9 @@ const downloadProgressInterval = 250 * time.Millisecond
 type artifactStatus string
 
 const (
-	// artifactMissing means the artifact's files are unavailable.
-	artifactMissing artifactStatus = "missing"
-	// artifactDownloading means a download for the artifact is in progress.
+	artifactMissing     artifactStatus = "missing"
 	artifactDownloading artifactStatus = "downloading"
-	// artifactInstalled means the artifact's files are available to flows.
-	artifactInstalled artifactStatus = "installed"
+	artifactInstalled   artifactStatus = "installed"
 )
 
 type artifactState struct {

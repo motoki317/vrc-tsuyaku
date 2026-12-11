@@ -32,9 +32,7 @@ const (
 type instanceRowStatus string
 
 const (
-	// instanceRowIdle means no stop is in progress for the listed instance.
-	instanceRowIdle instanceRowStatus = ""
-	// instanceRowStopping means a stop is in progress for the listed instance.
+	instanceRowIdle     instanceRowStatus = ""
 	instanceRowStopping instanceRowStatus = "stopping"
 )
 
