@@ -13,7 +13,7 @@ export function requiredDownloads(languages, settings, flow) {
 }
 
 export const artifactSize = artifact => artifact.Sources.reduce((sum, source) => sum + source.Size, 0);
-export function artifactKind(value) {
+function artifactKind(value) {
   if (value.state === 'installed') return value.error ? 'leftover' : 'installed';
   if (value.state !== 'downloading') return value.error ? 'failed' : 'missing';
   if (!value.progress.Phase) return 'queued';
