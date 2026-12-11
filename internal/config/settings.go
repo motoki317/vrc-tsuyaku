@@ -132,11 +132,11 @@ func Defaults() Settings {
 	}
 }
 
-// Keep the manual dBFS bounds in sync with the Audio sliders in web/src/audio.jsx.
+// Manual cut levels are in dBFS.
 // Omitted cut levels use zero to retain automatic gain.
 const (
-	minCutLevelDB = -80
-	maxCutLevelDB = -10
+	MinCutLevelDB = -80
+	MaxCutLevelDB = -10
 )
 
 // Validate rejects unsupported languages, invalid destinations and invalid acceptance timestamps.
@@ -156,8 +156,8 @@ func (s Settings) Validate() error {
 		if !catalog.IsTarget(target) {
 			return fmt.Errorf("flows.%s.target: unsupported language %q", name, target)
 		}
-		if cut := s.Flows.CutLevel(name); cut != 0 && !(cut >= minCutLevelDB && cut <= maxCutLevelDB) {
-			return fmt.Errorf("flows.%s.cut_level: must be 0 (automatic) or between %d and %d dBFS", name, minCutLevelDB, maxCutLevelDB)
+		if cut := s.Flows.CutLevel(name); cut != 0 && !(cut >= MinCutLevelDB && cut <= MaxCutLevelDB) {
+			return fmt.Errorf("flows.%s.cut_level: must be 0 (automatic) or between %d and %d dBFS", name, MinCutLevelDB, MaxCutLevelDB)
 		}
 	}
 	if _, err := chatbox.ParseAddress(s.Chatbox.Address); err != nil {

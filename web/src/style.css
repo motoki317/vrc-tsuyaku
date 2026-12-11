@@ -437,8 +437,8 @@ option, optgroup { background: var(--surface); color: var(--fg); }
 .level-meter { position: absolute; top: 15px; left: 10px; right: 10px; height: 10px; border-radius: 5px; background: #000; overflow: hidden; }
 .level-fill { height: 100%; width: 0; background: #555c66; }
 .level-meter.speaking .level-fill { background: var(--self); }
-/* The slider ends at -10 on the meter's -80 to 0 scale. Its width also includes the 20 px thumb. */
-.level-slider { appearance: none; position: relative; width: calc(87.5% + 20px); height: 40px; margin: 0 -10px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+/* Include the thumb width so its center reaches each end of the cut range. */
+.level-slider { appearance: none; position: relative; width: calc(var(--cut-span) + 20px); height: 40px; margin: 0 -10px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .level-slider::-webkit-slider-runnable-track { height: 10px; background: transparent; }
 .level-slider::-moz-range-track { height: 10px; background: transparent; }
 .level-slider::-webkit-slider-thumb { appearance: none; width: 20px; height: 24px; margin-top: -7px; border: 2px solid var(--bg); border-radius: 5px; background: var(--fg); }

@@ -38,8 +38,9 @@ func (a *app) snapshot() any {
 		GlossaryLimit   int                       `json:"glossaryLimit"`
 		DefaultTemplate string                    `json:"defaultTemplate"`
 		Reading         map[string]bounds         `json:"reading"`
+		CutLevel        bounds                    `json:"cutLevel"`
 		Instance        instanceState             `json:"instance"`
-	}{a.launch, a.info, a.update, cloneSettings(a.settings), a.settingsError, maps.Clone(a.artifacts), flows, catalog.Languages(), glossary.MaxEntries, chatbox.DefaultTemplate, reading,
+	}{a.launch, a.info, a.update, cloneSettings(a.settings), a.settingsError, maps.Clone(a.artifacts), flows, catalog.Languages(), glossary.MaxEntries, chatbox.DefaultTemplate, reading, bounds{config.MinCutLevelDB, config.MaxCutLevelDB},
 		instanceState{State: a.instance.State, Others: slices.Clone(a.instance.Others)}}
 }
 

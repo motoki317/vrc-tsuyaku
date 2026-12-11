@@ -26,6 +26,7 @@ export function fixture() {
     },
     glossaryLimit: 100,
     defaultTemplate: '[{{.SourceLang}}] {{.Original}}\n[{{.TargetLang}}] {{.Translation}}',
+    cutLevel: { min: -80, max: -10 },
     reading: { base: { min: 1, max: 10 }, factor: { min: 1, max: 8 } },
     settings: {
       Glossary: [],
