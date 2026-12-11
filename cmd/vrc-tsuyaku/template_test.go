@@ -136,11 +136,11 @@ func TestWorldFlowUsesDefaultTemplate(t *testing.T) {
 	a.translator = testTranslator(t)
 	a.settings.Chatbox.Template = "{{.Translation}}"
 	originals := []string{strings.Repeat("a", 80), strings.Repeat("b", 80), "c"}
-	i := 0
+	transcript := make(chan string)
 	a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {
 		return pipeline.Stages{
-			Source: recordingSource(func(_ context.Context, consume func([]float32) error) error {
-				for range originals {
+			Source: recordingSource(func(ctx context.Context, consume func([]float32) error) error {
+				for _, text := range originals {
 					samples := make([]float32, 512*24)
 					for i := range 512 * 8 {
 						samples[i] = 1
@@ -148,14 +148,22 @@ func TestWorldFlowUsesDefaultTemplate(t *testing.T) {
 					if err := consume(samples); err != nil {
 						return err
 					}
+					select {
+					case transcript <- text:
+					case <-ctx.Done():
+						return ctx.Err()
+					}
 				}
 				return nil
 			}),
 			Probability: func(_ context.Context, samples []float32) (float32, error) { return samples[0], nil },
-			Recognize: func(context.Context, []float32, pipeline.PhraseSettings) (string, error) {
-				text := originals[i]
-				i++
-				return text, nil
+			Recognize: func(ctx context.Context, _ []float32, _ pipeline.PhraseSettings) (string, error) {
+				select {
+				case text := <-transcript:
+					return text, nil
+				case <-ctx.Done():
+					return "", ctx.Err()
+				}
 			},
 			Translate: func(_ context.Context, text string, _ pipeline.PhraseSettings) (string, error) { return text[:1], nil },
 		}, nil
