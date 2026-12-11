@@ -66,12 +66,6 @@ func (s *Silero) NewStream() *SileroStream {
 	return &SileroStream{model: s}
 }
 
-// Reset forgets the audio history, for example after restarting capture.
-func (s *SileroStream) Reset() {
-	clear(s.state[:])
-	clear(s.context[:])
-}
-
 // Probability consumes exactly 512 finite samples of 16 kHz mono audio.
 // Errors leave state and preceding audio samples unchanged. Probability checks
 // for cancellation before inference. It fails after Engine.Close.
