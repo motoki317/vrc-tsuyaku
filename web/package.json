@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "pretest": "playwright-core install --only-shell chromium",
     "test": "vitest run",
     "format": "prettier --write \"{src,test}/**/*.{js,jsx}\" vite.config.js",
     "format:check": "prettier --check \"{src,test}/**/*.{js,jsx}\" vite.config.js"

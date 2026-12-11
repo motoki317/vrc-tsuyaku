@@ -23,6 +23,8 @@ jobs:
           just-version: "1.59.0"
       - run: just web
       - run: npm --prefix web run format:check
+      - run: ./node_modules/.bin/playwright-core install --only-shell chromium
+        working-directory: web
       - run: npm --prefix web test
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

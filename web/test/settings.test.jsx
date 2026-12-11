@@ -163,7 +163,7 @@ test('both cut level sliders align their manual range with the meter', async () 
   state.cutLevel = { min: -100, max: -20 };
   app.apply(structuredClone(state));
   flush();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });
   try {
     const page = await browser.newPage();
     for (const flow of ['self', 'world']) {
