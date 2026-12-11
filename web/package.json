@@ -10,10 +10,10 @@
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "3.0.1",
-    "jsdom": "31.0.1",
-    "prettier": "3.10.1",
-    "vite": "8.3.8",
-    "vitest": "5.1.1"
+    "jsdom": "31.2.0",
+    "prettier": "3.10.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "@solidjs/web": "2.0.1",
