@@ -1,13 +1,18 @@
 package audio
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"net"
+	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -111,39 +116,85 @@ func TestPulseTransportFailure(t *testing.T) {
 	}
 }
 
-func TestPulseCancellationDuringSetup(t *testing.T) {
+func listenFakePulse(t *testing.T) net.Listener {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "pulse.sock")
 	listener, err := net.Listen("unix", path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	t.Cleanup(func() { _ = listener.Close() })
 	t.Setenv("PULSE_SERVER", "unix:"+path)
-	t.Setenv("PULSE_COOKIE", filepath.Join(t.TempDir(), "absent"))
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	closed := make(chan struct{})
-	go func() {
-		defer close(closed)
-		conn, err := listener.Accept()
-		if err != nil {
-			return
+	return listener
+}
+
+func TestPulseCookieErrors(t *testing.T) {
+	listenFakePulse(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "cookie")
+	t.Setenv("PULSE_COOKIE", path)
+	for _, size := range []int{0, 255, 257} {
+		if err := os.WriteFile(path, make([]byte, size), 0600); err != nil {
+			t.Fatal(err)
 		}
-		defer conn.Close()
-		// Wait for the authentication request, then cancel without replying.
-		_, _ = conn.Read(make([]byte, 1024))
-		cancel()
-		_, _ = io.Copy(io.Discard, conn)
-	}()
-	_, closeConnection, err := connectPulse(ctx, func(any) {})
-	if err == nil {
-		closeConnection()
-		t.Fatal("setup succeeded without an authentication reply")
+		_, err := Microphones(t.Context())
+		want := fmt.Sprintf("PulseAudio cookie is %d bytes; want 256", size)
+		if err == nil || err.Error() != want {
+			t.Errorf("size %d: got %v, want %q", size, err, want)
+		}
 	}
-	select {
-	case <-closed:
-	case <-time.After(time.Second):
-		t.Fatal("cancelled setup left its connection open")
+	t.Setenv("PULSE_COOKIE", dir)
+	_, err := Microphones(t.Context())
+	if !errors.Is(err, syscall.EISDIR) || !strings.Contains(err.Error(), "read PulseAudio cookie") {
+		t.Errorf("directory: want cookie read error wrapping EISDIR, got %v", err)
+	}
+}
+
+func TestPulseCancellationDuringSetup(t *testing.T) {
+	for _, name := range []string{"missing", "present"} {
+		t.Run(name, func(t *testing.T) {
+			listener := listenFakePulse(t)
+			path := filepath.Join(t.TempDir(), "cookie")
+			t.Setenv("PULSE_COOKIE", path)
+			if name == "present" {
+				if err := os.WriteFile(path, bytes.Repeat([]byte{0x42}, 256), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+			defer cancel()
+			closed := make(chan struct{})
+			go func() {
+				defer close(closed)
+				conn, err := listener.Accept()
+				if err != nil {
+					return
+				}
+				defer conn.Close()
+				// Wait for the authentication request, then cancel without replying.
+				if _, err := conn.Read(make([]byte, 1024)); err != nil {
+					t.Errorf("did not receive authentication request: %v", err)
+				}
+				cancel()
+				_, _ = io.Copy(io.Discard, conn)
+			}()
+			_, closeConnection, err := connectPulse(ctx, func(any) {})
+			if err == nil {
+				closeConnection()
+				t.Fatal("setup succeeded without an authentication reply")
+			}
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				t.Fatal("authentication stalled until the test deadline")
+			}
+			if !strings.Contains(err.Error(), "authenticate to PulseAudio") {
+				t.Errorf("expected authentication failure, got %v", err)
+			}
+			select {
+			case <-closed:
+			case <-time.After(time.Second):
+				t.Fatal("cancelled setup left its connection open")
+			}
+		})
 	}
 }
 

@@ -167,13 +167,17 @@ func connectPulse(ctx context.Context, callback func(any)) (*proto.Client, func(
 		}
 		cookiePath = filepath.Join(config, "pulse", "cookie")
 	}
+	const cookieSize = 256
 	cookie, err := os.ReadFile(cookiePath)
-	if errors.Is(err, os.ErrNotExist) {
-		cookie, err = make([]byte, 256), nil
-	}
-	if err != nil || len(cookie) != 256 {
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		cookie = make([]byte, cookieSize)
+	case err != nil:
 		closeConnection()
-		return nil, nil, fmt.Errorf("read PulseAudio cookie (must be 256 bytes): %v", err)
+		return nil, nil, fmt.Errorf("read PulseAudio cookie: %w", err)
+	case len(cookie) != cookieSize:
+		closeConnection()
+		return nil, nil, fmt.Errorf("PulseAudio cookie is %d bytes; want %d", len(cookie), cookieSize)
 	}
 	var auth proto.AuthReply
 	if err := p.Request(&proto.Auth{Version: p.Version(), Cookie: cookie}, &auth); err != nil {
