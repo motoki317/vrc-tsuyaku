@@ -11,9 +11,7 @@ import (
 type openTargetName string
 
 const (
-	// openData selects the data directory.
-	openData openTargetName = "data"
-	// openSettings selects settings.yaml in the data directory.
+	openData     openTargetName = "data"
 	openSettings openTargetName = "settings"
 )
 

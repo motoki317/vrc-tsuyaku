@@ -20,14 +20,10 @@ const updateCheckTimeout = 10 * time.Second
 type updateStatus string
 
 const (
-	// updateChecking means the update check has not finished.
-	updateChecking updateStatus = "checking"
-	// updateCurrent means there is no newer release.
-	updateCurrent updateStatus = "current"
-	// updateAvailable means a newer release is available.
+	updateChecking  updateStatus = "checking"
+	updateCurrent   updateStatus = "current"
 	updateAvailable updateStatus = "available"
-	// updateFailed means the update check failed to determine the latest release.
-	updateFailed updateStatus = "failed"
+	updateFailed    updateStatus = "failed"
 )
 
 type updateState struct {

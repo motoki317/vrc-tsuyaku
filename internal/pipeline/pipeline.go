@@ -44,10 +44,8 @@ const (
 type speechText string
 
 const (
-	// speechStart means the flow hears speech begin.
 	speechStart speechText = "start"
-	// speechEnd means the flow hears speech end.
-	speechEnd speechText = "end"
+	speechEnd   speechText = "end"
 )
 
 // Event reports a pipeline result. The app also uses this type for status updates.

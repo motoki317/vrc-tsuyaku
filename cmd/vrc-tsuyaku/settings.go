@@ -21,7 +21,6 @@ const settingsPollInterval = 250 * time.Millisecond
 type settingsText string
 
 const (
-	// settingsSaved means the app saved the settings.
 	settingsSaved settingsText = "saved"
 	// settingsReloaded means the app loaded an external edit.
 	settingsReloaded settingsText = "reloaded"

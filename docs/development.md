@@ -21,7 +21,7 @@ CGO_ENABLED=0 go build ./cmd/vrc-tsuyaku
 
 In PowerShell, set `$env:CGO_ENABLED = "0"` before `go build`.
 
-Start either build with `-data-dir`, as the first block does, to keep the settings and the downloads out of the checkout. Without it, the app writes them beside the executable.
+Use `-data-dir` as shown above to keep [app data](models.md#downloads-storage-and-network) outside the checkout.
 
 ## Checks
 

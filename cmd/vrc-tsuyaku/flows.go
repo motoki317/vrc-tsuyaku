@@ -21,14 +21,10 @@ import (
 type flowStatus string
 
 const (
-	// flowStopped means the flow has no active run.
-	flowStopped flowStatus = "stopped"
-	// flowStarting means the flow is preparing its pipeline.
+	flowStopped  flowStatus = "stopped"
 	flowStarting flowStatus = "starting"
-	// flowRunning means the flow has started its pipeline.
-	flowRunning flowStatus = "running"
-	// flowFailed means startup or the flow's pipeline failed.
-	flowFailed flowStatus = "error"
+	flowRunning  flowStatus = "running"
+	flowFailed   flowStatus = "error"
 )
 
 type flowState struct {

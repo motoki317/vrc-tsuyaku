@@ -17,12 +17,10 @@ func checkTemporaryFolder(dir string) error {
 	}
 	temp, err = filepath.EvalSymlinks(temp)
 	if err != nil {
-		// An unresolved temporary folder cannot identify this as a temporary copy.
 		return nil
 	}
 	temp, err = longWindowsPath(temp)
 	if err != nil {
-		// An unresolved temporary folder cannot identify this as a temporary copy.
 		return nil
 	}
 	dir, err = longWindowsPath(dir)
