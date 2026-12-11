@@ -347,7 +347,7 @@ func TestRunInstanceStartup(t *testing.T) {
 			dir := t.TempDir()
 			s := config.Defaults()
 			s.Flows.Self.Enabled = true
-			if err := config.Save(dir, s); err != nil {
+			if _, err := config.Save(dir, s); err != nil {
 				t.Fatal(err)
 			}
 			switch mode {

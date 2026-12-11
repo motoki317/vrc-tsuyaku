@@ -135,7 +135,7 @@ func TestInstanceGateAndAutomaticStart(t *testing.T) {
 	a.flows["self"].status = flowState{State: "error", Code: errcode.MissingDownloads}
 	s := cloneSettings(a.settings)
 	s.Flows.Self.Spoken, s.Flows.Self.Target = "en", "ja"
-	if err := config.Save(a.dir, s); err != nil {
+	if _, err := config.Save(a.dir, s); err != nil {
 		t.Fatal(err)
 	}
 	pollSettings(a)

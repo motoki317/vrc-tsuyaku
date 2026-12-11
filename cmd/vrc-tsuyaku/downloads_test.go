@@ -88,7 +88,7 @@ func TestDownloadAcceptancePreservesExternalSettings(t *testing.T) {
 				if err := os.WriteFile(path, []byte("ui: {language: invalid}\n"), 0o600); err != nil {
 					t.Fatal(err)
 				}
-			} else if err := config.Save(a.dir, external); err != nil {
+			} else if _, err := config.Save(a.dir, external); err != nil {
 				t.Fatal(err)
 			}
 			if a.statSettings().size == before.size {

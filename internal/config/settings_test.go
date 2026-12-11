@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"math"
@@ -26,7 +27,7 @@ func TestGlossaryRoundTrip(t *testing.T) {
 		{SourceLang: "en", Source: "Manuka", TargetLang: "ja", Target: "マヌカ"},
 		{SourceLang: "fr", Source: "word", TargetLang: "de", Target: "Wort"},
 	}
-	if err := Save(dir, s); err != nil {
+	if _, err := Save(dir, s); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Load(dir)
@@ -60,7 +61,7 @@ func TestEmptyGlossary(t *testing.T) {
 			}
 			for _, entries := range [][]glossary.Entry{nil, {}} {
 				got.Glossary = entries
-				if err := Save(dir, got); err != nil {
+				if _, err := Save(dir, got); err != nil {
 					t.Fatal(err)
 				}
 				saved, err := os.ReadFile(filepath.Join(dir, "settings.yaml"))
@@ -79,11 +80,11 @@ func TestEmptyGlossary(t *testing.T) {
 func TestGlossaryValidationAtLoadAndSave(t *testing.T) {
 	dir := t.TempDir()
 	s := Defaults()
-	if err := Save(dir, s); err != nil {
+	if _, err := Save(dir, s); err != nil {
 		t.Fatal(err)
 	}
 	s.Glossary = []glossary.Entry{{SourceLang: "en", Source: "word", TargetLang: "ja", Target: "単語", Reading: "word"}}
-	err := Save(dir, s)
+	_, err := Save(dir, s)
 	if !errors.Is(err, ErrInvalidSettings) || errcode.Of(err) != errcode.GlossaryReading {
 		t.Fatal("Save lost the glossary validation error", err)
 	}
@@ -163,7 +164,7 @@ func TestCutLevelSettings(t *testing.T) {
 					s.Flows.World.CutLevel = cut
 				}
 				dir := t.TempDir()
-				err := Save(dir, s)
+				_, err := Save(dir, s)
 				valid := cut == 0 || (cut >= -80 && cut <= -10)
 				if !valid {
 					if !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), "flows."+flow+".cut_level") {
@@ -225,7 +226,7 @@ func TestChatboxReadingSettings(t *testing.T) {
 		if err != nil || s.Chatbox.ReadingBase != tc.base || s.Chatbox.ReadingFactor != tc.factor {
 			t.Fatalf("load %q: chatbox = %+v, err = %v", tc.fields, s.Chatbox, err)
 		}
-		if err := Save(dir, s); err != nil {
+		if _, err := Save(dir, s); err != nil {
 			t.Fatal(err)
 		}
 		if saved, err := Load(dir); err != nil || saved.Chatbox != s.Chatbox {
@@ -261,7 +262,7 @@ func TestTranslatorSettings(t *testing.T) {
 	for _, translator := range catalog.Translators() {
 		s := Defaults()
 		s.Translator = translator.ID
-		if err := Save(dir, s); err != nil {
+		if _, err := Save(dir, s); err != nil {
 			t.Fatal(err)
 		}
 		got, err := Load(dir)
@@ -276,7 +277,7 @@ func TestTranslatorSettings(t *testing.T) {
 	for _, translator := range []string{"", "unknown", catalog.PLaMo, catalog.PLaMo08B} {
 		s := Defaults()
 		s.Translator = translator
-		if err := Save(dir, s); !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), "translator") {
+		if _, err := Save(dir, s); !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), "translator") {
 			t.Fatalf("accepted unsupported translator %q: %v", translator, err)
 		}
 	}
@@ -295,7 +296,7 @@ func TestUILanguage(t *testing.T) {
 	for _, language := range []string{"", "en", "ja"} {
 		s := Defaults()
 		s.UI.Language = language
-		if err := Save(dir, s); err != nil {
+		if _, err := Save(dir, s); err != nil {
 			t.Fatal(err)
 		}
 		got, err := Load(dir)
@@ -305,7 +306,7 @@ func TestUILanguage(t *testing.T) {
 	}
 	s := Defaults()
 	s.UI.Language = "fr"
-	if err := Save(dir, s); !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), "ui.language") {
+	if _, err := Save(dir, s); !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), "ui.language") {
 		t.Fatalf("accepted unsupported UI language: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "settings.yaml"), []byte("ui: {language: JA}"), 0o600); err != nil {
@@ -321,7 +322,7 @@ func TestChatboxTemplateSettings(t *testing.T) {
 	s := Defaults()
 	for _, format := range []string{"{{.Translation}}", "", "[{{.SourceLang}}] {{.Original}}\n{{.Translation}}", `{{if .Original}}{{index .Original 3}}{{end}}`} {
 		s.Chatbox.Template = format
-		if err := Save(dir, s); err != nil {
+		if _, err := Save(dir, s); err != nil {
 			t.Fatal(err)
 		}
 		got, err := Load(dir)
@@ -335,7 +336,7 @@ func TestChatboxTemplateSettings(t *testing.T) {
 	}
 	for _, format := range []string{"{{", "[{{.SourceLang}}] {{.Orignal}}"} {
 		s.Chatbox.Template = format
-		if err := Save(dir, s); !errors.Is(err, ErrInvalidSettings) || !errors.Is(err, chatbox.ErrTemplate) || !strings.Contains(err.Error(), "chatbox.template") {
+		if _, err := Save(dir, s); !errors.Is(err, ErrInvalidSettings) || !errors.Is(err, chatbox.ErrTemplate) || !strings.Contains(err.Error(), "chatbox.template") {
 			t.Fatalf("accepted invalid template %q: %v", format, err)
 		}
 		after, err := os.ReadFile(filepath.Join(dir, "settings.yaml"))
@@ -376,7 +377,7 @@ func TestMVPMigrationAndLanguageRoundTrip(t *testing.T) {
 	}
 	s.Flows.Self.Spoken, s.Flows.Self.Target = "en", "ja-easy"
 	s.Flows.World.Spoken, s.Flows.World.Target = "ja", "zh-hans"
-	if err := Save(dir, s); err != nil {
+	if _, err := Save(dir, s); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Load(dir)
@@ -414,7 +415,7 @@ func TestLanguageValidation(t *testing.T) {
 						s.Flows.World.Target = tc.code
 					}
 				}
-				if err := Save(t.TempDir(), s); !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), "flows."+name+"."+tc.field) {
+				if _, err := Save(t.TempDir(), s); !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), "flows."+name+"."+tc.field) {
 					t.Fatalf("invalid language: %v", err)
 				}
 			})
@@ -433,7 +434,7 @@ func TestSpokenLanguageRoundTrip(t *testing.T) {
 					s.Flows.World.Spoken = language.Code
 				}
 				dir := t.TempDir()
-				err := Save(dir, s)
+				_, err := Save(dir, s)
 				if flow == "self" && language.Auto {
 					if !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), "flows.self.spoken") {
 						t.Fatalf("self auto: %v", err)
@@ -484,8 +485,13 @@ func TestSaveReplaceAndFailure(t *testing.T) {
 	s.Chatbox.Address = "[::1]:9000"
 	s.LicensesAccepted["example@revision"] = "2026-11-09T01:02:03Z"
 	for range 2 {
-		if err := Save(dir, s); err != nil {
+		written, err := Save(dir, s)
+		if err != nil {
 			t.Fatal(err)
+		}
+		disk, err := os.ReadFile(filepath.Join(dir, "settings.yaml"))
+		if err != nil || !bytes.Equal(disk, written) {
+			t.Fatal("Save returned different bytes than settings.yaml", err)
 		}
 		got, err := Load(dir)
 		if err != nil || !reflect.DeepEqual(got, s) {
@@ -497,7 +503,7 @@ func TestSaveReplaceAndFailure(t *testing.T) {
 	badLicense := Defaults()
 	badLicense.LicensesAccepted["example@revision"] = "invalid"
 	for _, invalid := range []Settings{bad, badLicense} {
-		if err := Save(dir, invalid); !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), filepath.Join(dir, "settings.yaml")) || strings.Contains(err.Error(), "-data-dir") {
+		if _, err := Save(dir, invalid); !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), filepath.Join(dir, "settings.yaml")) || strings.Contains(err.Error(), "-data-dir") {
 			t.Fatalf("invalid save error = %v", err)
 		}
 	}
@@ -516,7 +522,7 @@ func TestSaveRenameFailureCleansTemp(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "settings.yaml"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := Save(dir, Defaults()); errcode.Of(err) != errcode.DiskWrite || errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), dir) {
+	if _, err := Save(dir, Defaults()); errcode.Of(err) != errcode.DiskWrite || errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), dir) {
 		t.Fatalf("got %v", err)
 	}
 	entries, err := os.ReadDir(dir)
@@ -537,7 +543,7 @@ func TestSettingsSymlinkEscape(t *testing.T) {
 	if _, err := Load(dir); err == nil {
 		t.Fatal("read outside data directory")
 	}
-	if err := Save(dir, Defaults()); err != nil {
+	if _, err := Save(dir, Defaults()); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(target)

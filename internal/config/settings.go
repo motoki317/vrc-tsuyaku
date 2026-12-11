@@ -196,29 +196,43 @@ func ValidateReadingTime(baseSeconds, factor float64, baseField, factorField str
 // Load uses defaults for a missing file or field. Unknown keys fail with their YAML line number.
 // It does not create the data directory.
 func Load(dataDir string) (Settings, error) {
-	s := Defaults()
+	b, err := ReadFile(dataDir)
+	if err != nil {
+		return Defaults(), err
+	}
+	return Decode(dataDir, b)
+}
+
+// ReadFile returns nil for a missing settings file.
+func ReadFile(dataDir string) ([]byte, error) {
 	root, err := os.OpenRoot(dataDir)
 	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
+		return nil, nil
 	}
 	if err != nil {
-		return s, settingsError(dataDir, err)
+		return nil, settingsError(dataDir, err)
 	}
 	defer root.Close()
 	b, err := root.ReadFile("settings.yaml")
 	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
+		return nil, nil
 	}
 	if err != nil {
-		return s, settingsError(dataDir, err)
+		return nil, settingsError(dataDir, err)
 	}
+	return b, nil
+}
+
+// Decode applies the same defaults and validation as Load to one snapshot.
+func Decode(dataDir string, b []byte) (Settings, error) {
+	s := Defaults()
 	dec := yaml.NewDecoder(bytes.NewReader(b))
 	dec.KnownFields(true)
-	if err = dec.Decode(&s); err != nil && !errors.Is(err, io.EOF) {
+	if err := dec.Decode(&s); err != nil && !errors.Is(err, io.EOF) {
 		return s, settingsError(dataDir, err)
 	}
 	var extra any
-	if err = dec.Decode(&extra); !errors.Is(err, io.EOF) {
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
 		if err == nil {
 			err = errors.New("expected one YAML document")
 		}
@@ -230,22 +244,29 @@ func Load(dataDir string) (Settings, error) {
 	if s.Glossary == nil {
 		s.Glossary = []glossary.Entry{}
 	}
-	if err = s.Validate(); err != nil {
+	if err := s.Validate(); err != nil {
 		return s, settingsError(dataDir, err)
 	}
 	return s, nil
 }
 
-// Save validates settings and atomically replaces settings.yaml.
+// Save validates settings and atomically replaces settings.yaml, returning the written bytes.
 // On failure the old settings remain in place.
-func Save(dataDir string, s Settings) (err error) {
+func Save(dataDir string, s Settings) ([]byte, error) {
 	if err := s.Validate(); err != nil {
-		return settingsError(dataDir, fmt.Errorf("%w: %w", ErrInvalidSettings, err))
+		return nil, settingsError(dataDir, fmt.Errorf("%w: %w", ErrInvalidSettings, err))
 	}
 	b, err := yaml.Marshal(s)
 	if err != nil {
-		return settingsError(dataDir, err)
+		return nil, settingsError(dataDir, err)
 	}
+	if err := writeFile(dataDir, b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+func writeFile(dataDir string, b []byte) (err error) {
 	defer func() { err = errcode.With(errcode.DiskWrite, err) }()
 	if err = os.MkdirAll(dataDir, 0o755); err != nil {
 		return settingsError(dataDir, err)
