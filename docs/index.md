@@ -7,9 +7,6 @@ hero:
     - theme: brand
       text: Install
       link: /install
-    - theme: brand
-      text: インストール（日本語）
-      link: /install.ja
     - theme: alt
       text: Design
       link: /design
