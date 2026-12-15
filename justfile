@@ -80,7 +80,8 @@ release tag: web
     zip -j "$stage/vrc-tsuyaku-windows.zip" "$stage/windows/vrc-tsuyaku.exe"
     tar -C "$stage/linux" -czf "$stage/vrc-tsuyaku-linux.tar.gz" vrc-tsuyaku/vrc-tsuyaku
     (cd "$stage" && sha256sum vrc-tsuyaku-windows.zip vrc-tsuyaku-linux.tar.gz > SHA256SUMS)
-    { cat docs/install.md; printf '\n'; cat docs/install.ja.md; } > "$stage/release-notes.md"
+    # The docs site owns the install guide. GitHub appends the generated changelog to these notes.
+    printf 'Install: [English](https://vrc-tsuyaku.toki317.dev/install.html) · [日本語](https://vrc-tsuyaku.toki317.dev/ja/install.html)\n' > "$stage/release-notes.md"
     mv -- "$stage/vrc-tsuyaku-windows.zip" "$stage/vrc-tsuyaku-linux.tar.gz" "$stage/SHA256SUMS" "$stage/release-notes.md" dist/
 
 # Download the pinned ONNX Runtime CPU libraries for Linux and Windows into .local/onnxruntime/.
