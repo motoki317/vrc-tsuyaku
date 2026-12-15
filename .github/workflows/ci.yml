@@ -49,3 +49,12 @@ jobs:
         run: |
           GOOS=linux GOARCH=amd64 go build -o /dev/null ./...
           GOOS=windows GOARCH=amd64 go build -o /dev/null ./...
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The same image the site deploys from. The build fails on dead links.
+      - run: docker build -f docs/Dockerfile .

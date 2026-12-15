@@ -1,0 +1,7 @@
+# Send only the site sources, so the app's build output and downloaded models never enter the build.
+*
+!docs/
+docs/node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+docs/plans/
