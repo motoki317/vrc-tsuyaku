@@ -10,3 +10,6 @@
 /tools/*/.venv/
 /vrc-tsuyaku
 *.exe
+/docs/node_modules/
+/docs/.vitepress/cache/
+/docs/.vitepress/dist/

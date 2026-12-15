@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- The app's .mark in web/src/style.css on its dark background, so it reads on light and dark pages. -->
+  <rect width="24" height="24" rx="5" fill="#0e1013"/>
+  <circle cx="12" cy="12" r="8" fill="none" stroke="#eceef1" stroke-width="2"/>
+  <circle cx="12" cy="12" r="4.5" fill="#eceef1"/>
+</svg>
