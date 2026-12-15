@@ -18,5 +18,3 @@ export HAAS_BUNDLE=/path/to/a-new-empty-folder
 ```sh
 uv run --locked python -m unittest discover -v
 ```
-
-See the [runtime contract and measured parity](../../docs/development/haas-export.md).

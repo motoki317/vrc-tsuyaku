@@ -41,11 +41,7 @@ export default defineConfig({
           { text: 'Chatbox', link: '/settings/chatbox' },
         ],
       },
-      {
-        text: 'Development',
-        link: '/development/',
-        items: [{ text: 'Haas export', link: '/development/haas-export' }],
-      },
+      { text: 'Development', link: '/development/' },
     ],
     outline: [2, 3],
     search: { provider: 'local' },

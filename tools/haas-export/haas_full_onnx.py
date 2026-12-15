@@ -6,6 +6,9 @@
 # See ../../THIRD_PARTY_NOTICES.md.
 """The Python reference for the Go recognizer, internal/asr.
 
+With the fp32 encoder, it matches NeMo 2.7.3's transcripts on 600 Japanese clips
+from FLEURS, ReazonSpeech and SpeechBSD, on Linux and on native Windows.
+
 Outside ONNX, HaasFullOnnx pads audio and mel features, trims and transposes
 encoder output, runs greedy TDT decoding, computes token log-probabilities
 with log-softmax over the 3073 token scores (without duration scores), and
