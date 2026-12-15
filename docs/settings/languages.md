@@ -1,4 +1,4 @@
-# Models and data
+# Languages and models
 
 ## Speech recognition
 
@@ -24,11 +24,3 @@ Both models are under the [PLaMo Community License](https://huggingface.co/pfnet
 Article 5(4) applies when other players read your translations in the chatbox. The app does not add the notice that it asks for, so you must give it yourself:
 
 > When providing the OUTPUT (including any dataset containing the OUTPUT) to a third party or making it publicly available, the USER must indicate, in a manner recognizable to the recipients, that the terms of this AGREEMENT apply to any model trained using such OUTPUT.
-
-## Downloads, storage and network
-
-- Downloads start only at your request. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) lists where each download comes from.
-- The only other internet request checks GitHub for updates once per launch.
-- The app sends chatbox messages over OSC to the address in Settings → Chatbox, `127.0.0.1:9000` by default.
-- The page and `llama-server` listen only on `127.0.0.1`, so other computers cannot reach them.
-- Settings and downloads stay beside the executable unless you set `-data-dir`. The app writes nowhere else and never saves transcripts.

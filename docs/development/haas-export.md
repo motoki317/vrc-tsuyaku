@@ -1,11 +1,13 @@
-# Haas export reference
+# Haas export
+
+[tools/haas-export](https://github.com/motoki317/vrc-tsuyaku/tree/main/tools/haas-export) converts Haas-ja-v1.0 to ONNX for the Japanese recognizer.
 
 ## Runtime contract
 
 These implementations define the bundle files, tensor shapes and decoding rules:
 
-- [internal/asr/haas.go](../../internal/asr/haas.go) and [internal/asr/vocab.go](../../internal/asr/vocab.go): the Go recognizer
-- [haas_full_onnx.py](../../tools/haas-export/haas_full_onnx.py): its Python reference. `TestHaasCPUParity` in `internal/asr` requires the Go recognizer to give the reference's text on every clip.
+- [internal/asr/haas.go](https://github.com/motoki317/vrc-tsuyaku/blob/main/internal/asr/haas.go) and [internal/asr/vocab.go](https://github.com/motoki317/vrc-tsuyaku/blob/main/internal/asr/vocab.go): the Go recognizer
+- [haas_full_onnx.py](https://github.com/motoki317/vrc-tsuyaku/blob/main/tools/haas-export/haas_full_onnx.py): its Python reference. `TestHaasCPUParity` in `internal/asr` requires the Go recognizer to give the reference's text on every clip.
 
 ## Measured parity
 

@@ -1,7 +1,5 @@
 # VRC Tsuyakuのインストール
 
-[English](https://github.com/motoki317/vrc-tsuyaku/blob/main/docs/install.md)
-
 ## Windows
 
 64ビット版のWindows 11、または64ビット版のWindows 10（バージョン2004以降）が必要です。
