@@ -1,4 +1,4 @@
-# Design
+# How it works
 
 VRC Tsuyaku translates speech in VRChat on your PC’s CPU. Your words appear in your chatbox. Other players’ words appear in your browser.
 

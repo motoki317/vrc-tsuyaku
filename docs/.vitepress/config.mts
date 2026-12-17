@@ -54,7 +54,7 @@ export default defineConfig({
         // Each parent page holds what its children share, and each child holds one variant.
         // Settings children follow the order of the app's Settings screen.
         sidebar: [
-          { text: 'Design', link: '/design' },
+          { text: 'How it works', link: '/design' },
           { text: 'Install', link: '/install' },
           {
             text: 'Settings',
@@ -79,7 +79,7 @@ export default defineConfig({
       themeConfig: {
         // Labels follow the app's Japanese UI.
         sidebar: [
-          { text: '設計', link: '/ja/design' },
+          { text: 'しくみ', link: '/ja/design' },
           { text: 'インストール', link: '/ja/install' },
           {
             text: '設定',
