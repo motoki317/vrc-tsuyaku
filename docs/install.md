@@ -4,6 +4,8 @@
 
 Use 64-bit Windows 11 or 64-bit Windows 10 (version 2004 or later).
 
+VRC Tsuyaku needs memory and disk space on top of what VRChat uses. On one Windows 11 PC with an Intel Core i9-12900K and 96 GB of RAM, it used up to 4.8 GB of memory and 3.2 GB of disk with the default models while translating both My voice and Others' voices. With [PLaMo 3 Translate 0.8B](./settings/languages.md#translation), it used 2.6 GB of memory and 2.0 GB of disk. These are measurements on that PC, not tested minimums.
+
 1. Download [vrc-tsuyaku-windows.zip](https://github.com/motoki317/vrc-tsuyaku/releases/latest/download/vrc-tsuyaku-windows.zip).
 2. Right-click the zip file and select “Extract All”. Because the app saves its settings and several gigabytes of models in the extracted folder, choose a destination outside `Program Files` and folders that OneDrive backs up (such as Desktop and Documents), and extract it. If the zip is in your Downloads folder, the suggested destination works.
 3. Double-click `vrc-tsuyaku.exe` in the extracted folder. The app is not signed, so if Windows says “Windows protected your PC”, click “More info”, then “Run anyway”. When a console window and a browser page open, continue with [First launch](#first-launch).
