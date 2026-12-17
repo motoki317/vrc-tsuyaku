@@ -8,7 +8,7 @@ hero:
       text: Install
       link: /install
     - theme: alt
-      text: Design
+      text: How it works
       link: /design
     - theme: alt
       text: GitHub

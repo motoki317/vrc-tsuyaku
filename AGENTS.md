@@ -21,7 +21,7 @@
 ## Docs
 
 - `docs/` is the source of the site at https://vrc-tsuyaku.toki317.dev (VitePress, `docs/.vitepress/config.mts`). `README.md` carries the tagline and lead of `docs/index.md` and links to the site.
-- The sidebar runs in this order: Design (why the app works this way), Install, Settings and Development. Settings has one page per section of the app's Settings screen, in the screen's order, and `docs/settings/index.md` holds what they share. Siblings at each level are of one kind and named in the reader's words.
+- The sidebar runs in this order: How it works (what the app does with your voice and why), Install, Settings and Development. Settings has one page per section of the app's Settings screen, in the screen's order, and `docs/settings/index.md` holds what they share. Siblings at each level are of one kind and named in the reader's words.
 - One topic, one page. A page starts with the task, then lists its settings in dictionary-style sections named as in the UI. Other pages link to that section instead of restating a setting.
 - `docs/install.md` is the only quick start. The release notes link to it instead of repeating it.
 - Every page in `docs/` has a Japanese counterpart at the same path under `docs/ja/`, updated in the same PR, and Japanese text goes through gemini-rewrite.

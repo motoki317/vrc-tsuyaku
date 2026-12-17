@@ -8,7 +8,7 @@ hero:
       text: インストール
       link: /ja/install
     - theme: alt
-      text: 設計
+      text: しくみ
       link: /ja/design
     - theme: alt
       text: GitHub
