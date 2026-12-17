@@ -5,8 +5,9 @@
 Use 64-bit Windows 11 or 64-bit Windows 10 (version 2004 or later).
 
 1. Download [vrc-tsuyaku-windows.zip](https://github.com/motoki317/vrc-tsuyaku/releases/latest/download/vrc-tsuyaku-windows.zip).
-2. Extract `vrc-tsuyaku.exe` into a new folder where you can leave it. Keep it outside `Program Files` and folders backed up by OneDrive. The app saves settings and models beside the executable.
-3. Double-click `vrc-tsuyaku.exe`. If Windows says “Windows protected your PC”, click “More info”, then “Run anyway”. The app is not signed.
+2. Right-click the zip file and select “Extract All”. Because the app saves its settings and several gigabytes of models in the extracted folder, choose a destination outside `Program Files` and folders that OneDrive backs up (such as Desktop and Documents), and extract it. If the zip is in your Downloads folder, the suggested destination works.
+3. Double-click `vrc-tsuyaku.exe` in the extracted folder. The app is not signed, so if Windows says “Windows protected your PC”, click “More info”, then “Run anyway”. When a console window and a browser page open, continue with [First launch](#first-launch).
+   <!-- Needs a Windows screenshot (English UI, 1200 px wide, cropped to the dialog): the SmartScreen dialog after “More info”, with the “Run anyway” button visible. -->
 
 ## Linux
 
@@ -20,4 +21,7 @@ Follow the setup page in your browser. If your chatbox stays empty, enable OSC i
 
 ## Update or uninstall
 
-Exit the app first. To update, replace just the executable from a fresh download. Your settings and models stay. To uninstall, delete the app folder. The app writes nothing outside it.
+First exit the app with Exit at the top of its page. Your settings and models are in the [data folder](./settings/index.md#data-folder), which defaults to the folder that holds `vrc-tsuyaku.exe`.
+
+- **Update**: Extract the latest [vrc-tsuyaku-windows.zip](https://github.com/motoki317/vrc-tsuyaku/releases/latest/download/vrc-tsuyaku-windows.zip) and copy `vrc-tsuyaku.exe` over the old one. The zip holds only this file, so your settings and models stay. On Linux, extract the latest tar.gz where you extracted the old one.
+- **Uninstall**: Delete the folder that holds `vrc-tsuyaku.exe`. If you started the app with `-data-dir`, also delete the folder it names. The app writes nothing anywhere else.
