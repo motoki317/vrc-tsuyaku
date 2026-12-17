@@ -1,5 +1,7 @@
 # Languages and models
 
+The spoken language you choose for each flow sets its speech recognition model. Both flows share one translation model.
+
 ## Speech recognition
 
 | Spoken language | Model |
@@ -7,15 +9,13 @@
 | Japanese | [Haas-ja-v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0) |
 | English | [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) |
 | Bulgarian, Croatian, Dutch, Estonian, French, German, Hungarian, Italian, Latvian, Lithuanian, Polish, Portuguese, Russian, Slovak, Slovenian, Spanish, Swedish | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) |
-| "Detect" | Parakeet TDT 0.6B v3 |
+| "Detect" (Others' voices only) | Parakeet TDT 0.6B v3 |
 
-"Detect" recognizes English, the languages of the v3 row, and Czech, Danish, Greek, Finnish, Maltese, Romanian and Ukrainian, but not Japanese.
-
-PLaMo's languages do not include Portuguese, Swedish, or the seven languages that only "Detect" recognizes, so their translations may be wrong.
+"Detect" recognizes each phrase in English, the languages in the v3 row, and Czech, Danish, Greek, Finnish, Maltese, Romanian, and Ukrainian. It does not recognize Japanese.
 
 ## Translation
 
-[PLaMo 3 Translate 2B](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF) or [0.8B](https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF) translates into 54 target languages, Easy Japanese (やさしい日本語) among them.
+[PLaMo 3 Translate 2B](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF) or [0.8B](https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF) translates into 54 target languages, Easy Japanese (やさしい日本語) among them. PLaMo does not support Portuguese, Swedish, or the seven languages that only "Detect" recognizes as source languages, so translations from them may be wrong.
 
 Both models are under the [PLaMo Community License](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/blob/4f672106b847200bfdc0f6af6c321cd94eba1aed/LICENSE/en). Article 2 states:
 
