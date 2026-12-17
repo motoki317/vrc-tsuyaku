@@ -8,15 +8,15 @@ In Settings → Glossary, add a word in each language. For example, pair Japanes
 
 ![A glossary entry that pairs 桔梗, read ききょう, with Kikyo](../assets/glossary.png)
 
-Test a sentence that uses the same word in another sense. For example, an entry for 真冬 → “Mafuyu” can turn 真冬の朝 (a midwinter morning) into “Mafuyu’s morning”. If an entry changes unintended sentences, remove it or clear its kana reading.
+Test each entry in a sentence that uses the word in another sense. For example, 真冬 → “Mafuyu” can turn 真冬の朝 (a midwinter morning) into “Mafuyu’s morning”. If an entry changes unintended sentences, remove it or clear its kana reading.
 
-Before downgrading to version 0.2.0 or older, remove all entries. Those versions show a settings error when the glossary is not empty.
+Remove all entries before downgrading to version 0.2.0 or older, because those versions show a settings error when the glossary is not empty.
 
 ## Languages and words
 
-Each entry pairs two words with their languages and stays on your PC. The entry applies to either flow when the spoken and translation languages match the pair in either order.
+Each entry pairs two words with their languages. It applies to either flow when the spoken and translation languages match the pair, in either order.
 
-Recognition favors the spoken word. The transcript uses the entry’s spelling, and translation uses the word in the other language. For English, a similar sound can match: “Celestia” can become “Selestia”. In a synthetic voice test, about two in three sentences recognized the name correctly with the glossary, compared to one in three without it.
+Recognition favors the spoken word, the transcript uses the entry’s spelling, and translation uses the other word. In English, words that sound alike also match: with an entry for “Selestia”, a heard “Celestia” becomes “Selestia”. In synthetic-voice tests, registered names came out right in about two of three sentences.
 
 ## Kana reading
 
