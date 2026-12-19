@@ -338,6 +338,7 @@ func (a *app) prepareModels(ctx context.Context, name config.Flow, s config.Sett
 			a.queueAddress = s.Chatbox.Address
 		}
 		stages.Send = a.queue.Send
+		stages.TryPartial = a.queue.TryPartial
 	}
 	stages.Source = a.source(name, s.Flows.Self.Microphone)
 	stages.Probability = silero.NewStream().Probability

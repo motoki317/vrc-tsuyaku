@@ -198,7 +198,9 @@ func (a *app) applySettings(s config.Settings, text settingsText) {
 	for _, name := range config.FlowNames() {
 		oldSource, oldTarget := old.Flows.Languages(name)
 		source, target := s.Flows.Languages(name)
-		if old.Flows.Partials(name) != s.Flows.Partials(name) || oldSource != source || oldTarget != target || !slices.Equal(old.Glossary, s.Glossary) {
+		templateChanged := name == config.Self && old.Chatbox.Template != s.Chatbox.Template
+		if templateChanged || old.Flows.Partials(name) != s.Flows.Partials(name) ||
+			oldSource != source || oldTarget != target || !slices.Equal(old.Glossary, s.Glossary) {
 			a.flows[name].partials.Configure(s.Flows.Partials(name))
 		}
 	}

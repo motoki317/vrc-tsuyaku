@@ -7,10 +7,9 @@ import (
 	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/audio"
+	"github.com/motoki317/vrc-tsuyaku/internal/chatbox"
 	"github.com/motoki317/vrc-tsuyaku/internal/vad"
 )
-
-const partialInterval = 2 * time.Second
 
 // Partials belongs to one flow. Its zero value disables speculative recognition.
 type Partials struct {
@@ -19,6 +18,7 @@ type Partials struct {
 	ctx       context.Context
 	cancel    context.CancelFunc
 	emit      func(Event)
+	pages     chan revision
 	prefix    []float32
 	next      time.Time
 	shown     string
@@ -43,6 +43,7 @@ func (p *Partials) clear() {
 			p.shown = ""
 		}
 		p.emit = nil
+		p.pages = nil
 	}
 }
 
@@ -52,12 +53,13 @@ func (p *Partials) end() {
 	p.clear()
 }
 
-func (p *Partials) begin(ctx context.Context, emit func(Event)) {
+func (p *Partials) begin(ctx context.Context, emit func(Event), pages chan revision) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.enabled {
 		p.ctx, p.cancel = context.WithCancel(ctx)
 		p.emit = emit
+		p.pages = pages
 	}
 }
 
@@ -67,7 +69,7 @@ func (p *Partials) offer(segmenter *vad.Segmenter) bool {
 	if p.ctx == nil {
 		return false
 	}
-	p.prefix = segmenter.Prefix(int(partialInterval * audio.SampleRate / time.Second))
+	p.prefix = segmenter.Prefix(int(chatbox.PartialInterval * audio.SampleRate / time.Second))
 	return p.prefix != nil && !time.Now().Before(p.next)
 }
 
@@ -91,7 +93,7 @@ func (p *Partials) start(ctx context.Context) bool {
 		return false
 	}
 	p.prefix = nil
-	p.next = time.Now().Add(partialInterval)
+	p.next = time.Now().Add(chatbox.PartialInterval)
 	return true
 }
 
@@ -101,22 +103,38 @@ func (p *Partials) publish(ctx context.Context, text string, settings PhraseSett
 	if ctx.Err() != nil || text == p.shown {
 		return
 	}
+	p.shown = text
+	e := Event{Kind: KindPartial, Original: text, SourceLang: settings.SourceLang, TargetLang: settings.TargetLang}
+	r := p.replace(e, settings)
+	if text != "" && drafts != nil {
+		offerLatest(drafts, r)
+	}
+}
+
+func (p *Partials) replace(e Event, settings PhraseSettings) revision {
 	if p.supersede != nil {
 		p.supersede()
 		p.supersede = nil
 	}
-	p.shown = text
-	e := Event{Kind: KindPartial, Original: text, SourceLang: settings.SourceLang, TargetLang: settings.TargetLang}
 	p.emit(e)
-	if text != "" && drafts != nil {
-		revisionCtx, cancel := context.WithCancel(p.ctx)
-		p.supersede = cancel
-		select {
-		case <-drafts:
-		default:
-		}
-		drafts <- revision{revisionCtx, e, settings}
+	if e.Original == "" {
+		return revision{}
 	}
+	ctx, cancel := context.WithCancel(p.ctx)
+	p.supersede = cancel
+	r := revision{ctx, e, settings}
+	if p.pages != nil {
+		offerLatest(p.pages, r)
+	}
+	return r
+}
+
+func offerLatest(ch chan revision, r revision) {
+	select {
+	case <-ch:
+	default:
+	}
+	ch <- r
 }
 
 type revision struct {
@@ -126,7 +144,6 @@ type revision struct {
 }
 
 func (s Stages) translateDraft(r revision) {
-	r.settings = r.settings.forTranslation()
 	for r.ctx.Err() == nil {
 		ctx, idle := s.Priority.try(r.ctx)
 		if idle != nil {
@@ -136,13 +153,13 @@ func (s Stages) translateDraft(r revision) {
 			}
 			continue
 		}
-		text, err := s.TranslatePartial(ctx, r.event.Original, r.settings)
+		text, err := s.TranslatePartial(ctx, r.event.Original, r.settings.forTranslation())
 		p := s.Partials
 		p.mu.Lock()
 		interrupted := ctx.Err() != nil
 		if !interrupted && err == nil && text != "" {
 			r.event.Text = text
-			p.emit(r.event)
+			p.replace(r.event, r.settings)
 		}
 		p.mu.Unlock()
 		s.Priority.finish(ctx)

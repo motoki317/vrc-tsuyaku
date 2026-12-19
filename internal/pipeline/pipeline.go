@@ -116,6 +116,7 @@ type Stages struct {
 	Settings         func() PhraseSettings
 	Translate        Translator
 	TranslatePartial Translator
+	TryPartial       func(context.Context, string) (time.Time, error)
 	Send             func(ctx context.Context, page string) error
 	Emit             func(Event)
 }
@@ -150,6 +151,9 @@ func Run(ctx context.Context, s Stages) error {
 	}
 	defer s.Priority.release(s.Partials, true)
 	phrases := &phraseQueue{priority: s.Priority, flow: s.Partials, ready: make(chan struct{}, 1)}
+	if s.Send != nil && s.TryPartial != nil {
+		phrases.pages = make(chan revision, 1)
+	}
 	texts := make(chan result)
 	translations := make(chan result, 64)
 	emit := func(e Event) {
@@ -185,7 +189,7 @@ func Run(ctx context.Context, s Stages) error {
 		return recognize(ctx, s, phrases, texts, drafts, emit)
 	})
 	start(func() error { return translate(ctx, s, texts, translations, emit) })
-	start(func() error { return show(ctx, s, translations, emit) })
+	start(func() error { return show(ctx, s, phrases, translations, emit) })
 	wg.Wait()
 	return context.Cause(ctx)
 }
@@ -203,12 +207,14 @@ type result struct {
 const maxWaitingPhrases = 2
 
 type phraseQueue struct {
-	priority *Priority
-	flow     *Partials
-	mu       sync.Mutex
-	waiting  [][]float32
-	skipped  int
-	ready    chan struct{}
+	pendingFinals atomic.Int32
+	pages         chan revision
+	priority      *Priority
+	flow          *Partials
+	mu            sync.Mutex
+	waiting       [][]float32
+	skipped       int
+	ready         chan struct{}
 }
 
 func (q *phraseQueue) push(phrase []float32, dropOldest bool) {
@@ -217,6 +223,7 @@ func (q *phraseQueue) push(phrase []float32, dropOldest bool) {
 		q.waiting = slices.Delete(q.waiting, 0, 1)
 		q.skipped++
 	} else {
+		q.pendingFinals.Add(1)
 		q.priority.reserve(q.flow)
 	}
 	q.waiting = append(q.waiting, phrase)
@@ -267,7 +274,7 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Even
 		if text == speechEnd {
 			s.Partials.end()
 		} else {
-			s.Partials.begin(ctx, emit)
+			s.Partials.begin(ctx, emit, phrases.pages)
 		}
 		emit(Event{Kind: KindSpeech, Text: string(text)})
 	}
@@ -411,6 +418,7 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 			continue
 		}
 		if text == "" {
+			phrases.pendingFinals.Add(-1)
 			s.Priority.release(s.Partials, false)
 			continue
 		}
@@ -450,9 +458,33 @@ func translate(ctx context.Context, s Stages, texts <-chan result, translations 
 // show reads translated phrases and emits merged events when phrases join a message.
 // With Send, it writes chatbox pages and emits page, sent and error events.
 // It ends when input closes, cancellation takes effect or a display error other than a template error occurs.
-func show(ctx context.Context, s Stages, translations <-chan result, emit func(Event)) error {
+func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-chan result, emit func(Event)) error {
 	display := display{send: s.Send, emit: emit}
-	for r := range translations {
+	var candidate revision
+	for {
+		var retry <-chan time.Time
+		if candidate.ctx != nil && phrases.pendingFinals.Load() == 0 {
+			due := display.tryPartial(candidate, s.TryPartial)
+			if due.IsZero() {
+				candidate = revision{}
+			} else {
+				retry = time.After(time.Until(due))
+			}
+		}
+		var r result
+		var ok bool
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case candidate = <-phrases.pages:
+			continue
+		case <-retry:
+			continue
+		case r, ok = <-translations:
+			if !ok {
+				return nil
+			}
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -460,7 +492,9 @@ func show(ctx context.Context, s Stages, translations <-chan result, emit func(E
 			display.breakJoin()
 		}
 		message := chatbox.Message{Original: r.original, Translation: r.translation, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang}
-		if err := display.show(ctx, r.id, r.settings.Template, r.settings.ReadingTime, message, r.queued); err != nil {
+		err := display.show(ctx, r.id, r.settings.Template, r.settings.ReadingTime, message, r.queued)
+		phrases.pendingFinals.Add(-1)
+		if err != nil {
 			if ctx.Err() != nil {
 				return context.Cause(ctx)
 			}
@@ -474,5 +508,4 @@ func show(ctx context.Context, s Stages, translations <-chan result, emit func(E
 			emit(Event{PhraseID: r.id, Kind: KindSent, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang})
 		}
 	}
-	return nil
 }
