@@ -122,7 +122,7 @@ func (p *Partials) replace(e Event, settings PhraseSettings) revision {
 	}
 	ctx, cancel := context.WithCancel(p.ctx)
 	p.supersede = cancel
-	r := revision{ctx, e, settings}
+	r := revision{ctx, p.ctx.Done(), e, settings}
 	if p.pages != nil {
 		offerLatest(p.pages, r)
 	}
@@ -138,9 +138,10 @@ func offerLatest(ch chan revision, r revision) {
 }
 
 type revision struct {
-	ctx      context.Context
-	event    Event
-	settings PhraseSettings
+	ctx        context.Context
+	phraseDone <-chan struct{}
+	event      Event
+	settings   PhraseSettings
 }
 
 func (s Stages) translateDraft(r revision) {

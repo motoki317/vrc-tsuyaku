@@ -237,11 +237,11 @@ func TestTranslationFollowsOnlyCurrentDraft(t *testing.T) {
 	for _, reason := range []string{"newer", "endpoint", "disable", "settings"} {
 		t.Run(reason, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				s := fakeStages()
-				s.Partials = new(Partials)
-				s.Partials.Configure(true)
+				b := &fakeChatbox{start: time.Now()}
+				s := liveStages(b)
 				settings := s.Settings()
 				settings.SourceLang, settings.TargetLang = "en", "ja"
+				settings.Template = "{{.Original}}:{{.Translation}}"
 				s.Settings = func() PhraseSettings { return settings }
 				var log eventLog
 				s.Emit = log.emit
@@ -304,11 +304,14 @@ func TestTranslationFollowsOnlyCurrentDraft(t *testing.T) {
 					t.Fatal(err)
 				}
 				want := []string{"one"}
+				pages := []string{"one two three four:translated one two three four"}
 				snapshots := []string{"one:", ":"}
 				if reason == "newer" {
 					want = append(want, "one two three")
+					pages = append([]string{"one two three:一二三"}, pages...)
 					snapshots = []string{"one:", "one two:", "one two three:", "one two three:一二三", ":"}
 				}
+				b.checkPages(t, pages)
 				var got []string
 				for _, e := range log.ofKind("partial") {
 					got = append(got, e.Original+":"+e.Text)

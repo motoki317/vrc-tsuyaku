@@ -27,6 +27,19 @@ func (b *fakeChatbox) Write(packet []byte) (int, error) {
 }
 func (*fakeChatbox) Close() error { return nil }
 
+func (b *fakeChatbox) checkPages(t *testing.T, pages []string) {
+	t.Helper()
+	if len(b.packets) != len(pages) {
+		t.Fatalf("packets %q, want %q", b.packets, pages)
+	}
+	for i, page := range pages {
+		want := "/chatbox/input\x00\x00,sTF\x00\x00\x00\x00" + page + strings.Repeat("\x00", 4-len(page)%4)
+		if string(b.packets[i]) != want {
+			t.Errorf("packet %d = %q, want %q", i, b.packets[i], want)
+		}
+	}
+}
+
 func liveStages(b *fakeChatbox) Stages {
 	s := fakeStages()
 	s.Partials = new(Partials)
@@ -251,5 +264,94 @@ func TestChatboxReservationAcrossTranslationHandoff(t *testing.T) {
 		if !slices.Equal(b.times, []int64{0, 1500}) || !bytes.Contains(b.packets[0], []byte("first")) || !bytes.Contains(b.packets[1], []byte("draft")) {
 			t.Fatal(b.times, b.packets)
 		}
+	})
+}
+
+func TestChatboxDraftTemplates(t *testing.T) {
+	for _, tc := range []struct {
+		name, format string
+		pages        []string
+		times        []int64
+	}{
+		{"coded", chatbox.DefaultTemplate, []string{"[ja] text", "[ja] text\n[en] translated text", "[ja] text\n[en] translated text"}, []int64{0, 2000, 3500}},
+		{"plain", "{{.Original}}\n{{.Translation}}", []string{"text", "text\ntranslated text", "text\ntranslated text"}, []int64{0, 2000, 3500}},
+		{"original", "{{.Original}}", []string{"text", "text"}, []int64{0, 2100}},
+		{"translation", "{{.Translation}}", []string{"translated text", "translated text"}, []int64{100, 2100}},
+		{"custom", "{{.Original}}:{{.Translation}}", []string{"text:translated text", "text:translated text"}, []int64{100, 2100}},
+		{"empty", " ", nil, nil},
+		{"invalid", "{{index .Translation 99}}", nil, nil},
+		{"overlong", strings.Repeat("x", 145), []string{strings.Repeat("x", 144), "x"}, []int64{2100, 3600}},
+		{"world", chatbox.DefaultTemplate, nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				b := &fakeChatbox{start: time.Now()}
+				s := liveStages(b)
+				if tc.name == "world" {
+					s.Send = nil
+				}
+				settings := s.Settings()
+				settings.Template, settings.ReadingTime = tc.format, chatbox.ReadingTime{}
+				s.Settings = func() PhraseSettings { return settings }
+				s.TranslatePartial = func(ctx context.Context, text string, ps PhraseSettings) (string, error) {
+					time.Sleep(100 * time.Millisecond)
+					return s.Translate(ctx, text, ps)
+				}
+				s.Source = sourceFunc(func(_ context.Context, consume func([]float32) error) error {
+					if err := consume(phraseAudio(63*vad.WindowSamples, 0)); err != nil {
+						return err
+					}
+					time.Sleep(2100 * time.Millisecond)
+					return consume(phraseAudio(0, 16*vad.WindowSamples))
+				})
+				if err := Run(t.Context(), s); err != nil {
+					t.Fatal(err)
+				}
+				if !slices.Equal(b.times, tc.times) {
+					t.Fatalf("writes at %v, want %v: %q", b.times, tc.times, b.packets)
+				}
+				b.checkPages(t, tc.pages)
+			})
+		})
+	}
+}
+
+func TestChatboxRepeatsTranslationOnlyInNewPhrase(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := &fakeChatbox{start: time.Now()}
+		s := liveStages(b)
+		s.Settings = func() PhraseSettings { return PhraseSettings{Template: "{{.Translation}}"} }
+		s.Recognize = func(_ context.Context, x []float32, _ PhraseSettings) (string, error) {
+			if x[len(x)-1] == 0 {
+				return "", nil
+			}
+			if len(x) < 100*vad.WindowSamples {
+				return "one", nil
+			}
+			return "one two", nil
+		}
+		s.TranslatePartial = func(context.Context, string, PhraseSettings) (string, error) { return "same", nil }
+		s.Source = sourceFunc(func(_ context.Context, consume func([]float32) error) error {
+			for range 2 {
+				for range 2 {
+					if err := consume(phraseAudio(63*vad.WindowSamples, 0)); err != nil {
+						return err
+					}
+					time.Sleep(2 * time.Second)
+				}
+				if err := consume(phraseAudio(0, 16*vad.WindowSamples)); err != nil {
+					return err
+				}
+				synctest.Wait()
+			}
+			return nil
+		})
+		if err := Run(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(b.times, []int64{0, 4000}) {
+			t.Fatal(b.times, b.packets)
+		}
+		b.checkPages(t, []string{"same", "same"})
 	})
 }

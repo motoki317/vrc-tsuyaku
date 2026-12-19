@@ -2,7 +2,7 @@ package pipeline
 
 import (
 	"context"
-	"strings"
+	"errors"
 	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/chatbox"
@@ -23,6 +23,9 @@ type display struct {
 	firstID   uint64
 	since     time.Time
 	readUntil time.Time
+
+	draftPhrase <-chan struct{}
+	draftPage   string
 }
 
 func (d *display) breakJoin() {
@@ -105,17 +108,16 @@ func (d *display) tryPartial(r revision, send func(context.Context, string) (tim
 	if time.Now().Before(d.readUntil) {
 		return d.readUntil
 	}
-	format := r.settings.Template
-	if r.event.Text == "" {
-		if format != chatbox.DefaultTemplate {
-			return time.Time{}
-		}
-		format, _, _ = strings.Cut(format, "\n")
-	}
-	pages, err := chatbox.Render(format, chatbox.Message{Original: r.event.Original, Translation: r.event.Text, SourceLang: r.event.SourceLang, TargetLang: r.event.TargetLang})
-	if err != nil || len(pages) != 1 {
+	page := chatbox.RenderPartial(r.settings.Template, chatbox.Message{
+		Original: r.event.Original, Translation: r.event.Text,
+		SourceLang: r.event.SourceLang, TargetLang: r.event.TargetLang,
+	})
+	if page == "" || (r.phraseDone == d.draftPhrase && page == d.draftPage) {
 		return time.Time{}
 	}
-	retry, _ := send(r.ctx, pages[0])
+	retry, err := send(r.ctx, page)
+	if retry.IsZero() && !errors.Is(err, context.Canceled) {
+		d.draftPhrase, d.draftPage = r.phraseDone, page
+	}
 	return retry
 }

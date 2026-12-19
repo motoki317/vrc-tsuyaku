@@ -161,3 +161,21 @@ func Render(format string, message Message) ([]string, error) {
 	}
 	return pages(text), nil
 }
+
+func RenderPartial(format string, m Message) string {
+	if m.Translation == "" {
+		switch format {
+		case DefaultTemplate:
+			format = codedOriginal
+		case PlainTemplate, originalTemplate:
+			format = originalTemplate
+		default:
+			return ""
+		}
+	}
+	pages, err := Render(format, m)
+	if err != nil || len(pages) != 1 {
+		return ""
+	}
+	return pages[0]
+}
