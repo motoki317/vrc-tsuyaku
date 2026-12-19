@@ -55,6 +55,7 @@
   "label.word": "単語",
   "label.world": "相手の声",
 
+  "action.accept": "同意する",
   "action.acceptDownload": "同意してダウンロード",
   "action.addEntry": "単語を追加",
   "action.cancel": "キャンセル",
@@ -192,6 +193,7 @@
   "error.code.instance_not_stopped": "終了できませんでした。そのコンソールウィンドウを閉じてください。",
   "error.code.instance_pending": "先に、前のVRC\u00a0Tsuyakuを終了するか、こちらも起動するかを選んでください。",
   "error.code.microphone_unavailable": "マイクを使用できません。［音声］で別のマイクを選んでから再試行してください。",
+  "error.code.license_required": "翻訳を開始するにはモデルのライセンスに同意してください。",
   "error.code.missing_downloads": "ダウンロードが足りません。ダウンロードしてから再試行してください。",
   "error.code.multiple_applications": "VRChatが複数起動しています。1つだけ残してから再試行してください。",
   "error.code.settings_changed": "保存中にsettings.yamlが変更されました。再試行してください。",

@@ -61,8 +61,8 @@ func (s testSource) Capture(ctx context.Context, consume func([]float32) error) 
 //   - VRC_TSUYAKU_TEST_APP_DATA_DIR is a writable test directory. It can be empty or hold valid downloads to reuse.
 //   - VRC_TSUYAKU_TEST_APP_WAV names a Japanese clip of about four seconds in 16 kHz mono PCM16 WAV with a canonical 44-byte header.
 //
-// The test accepts the PLaMo license when it downloads PLaMo. Anyone running
-// with an uninstalled PLaMo artifact must accept its license first.
+// Accept the current PLaMo license before running this test. It records
+// acceptance even when the models are already installed.
 // To reuse downloads across OSes, copy the directories in downloads/ except
 // ONNX Runtime and llama.cpp. Each OS needs its own runtime files.
 // The reported app memory is the test process's memory because it hosts the app.
@@ -131,6 +131,9 @@ func TestEndToEnd(t *testing.T) {
 		a.mu.Unlock()
 		if state.State == "installed" {
 			t.Logf("already installed: %s", id)
+			if state.Artifact.AcceptanceKey != "" {
+				call("POST", "licenses/"+id, nil, 200)
+			}
 			continue
 		}
 		t.Logf("download through API: %s", id)

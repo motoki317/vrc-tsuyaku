@@ -226,6 +226,7 @@ export function DownloadDialogs({ app, downloads: d }) {
   };
   createEffect(d.license, request => {
     if (request) {
+      setError(null);
       license.returnValue = '';
       license.showModal();
       text.scrollTop = 0;
@@ -239,10 +240,14 @@ export function DownloadDialogs({ app, downloads: d }) {
       cancel.focus();
     }
   });
+  function accept() {
+    if (!d.license().renewal) return license.close('accept');
+    return submit(d.license, 'licenses/' + d.license().ids[0], 'POST', () => license.close('accept'));
+  }
   function finishLicense() {
     const request = d.license();
     d.setLicense(null);
-    if (!app.phase()) request.opener.focus();
+    if (!app.phase()) request.opener?.focus();
     request.resolve(license.returnValue === 'accept');
   }
   function finishDelete() {
@@ -250,16 +255,19 @@ export function DownloadDialogs({ app, downloads: d }) {
     d.setDeletion(null);
     if (!app.phase()) request.restoreFocus();
   }
-  async function remove() {
+  function remove() {
+    return submit(d.deletion, 'downloads/' + d.deletion().id, 'DELETE', () => deletion.close());
+  }
+  async function submit(current, path, method, close) {
     if (busy()) return;
     setBusy(true);
     flush();
-    const request = d.deletion();
+    const request = current();
     try {
-      await app.update('downloads/' + request.id, { method: 'DELETE' });
-      if (d.deletion() === request) deletion.close();
+      await app.update(path, { method });
+      if (current() === request) close();
     } catch (e) {
-      if (d.deletion() === request) setError(e);
+      if (current() === request) setError(e);
     } finally {
       setBusy(false);
     }
@@ -293,13 +301,16 @@ export function DownloadDialogs({ app, downloads: d }) {
         >
           {d.license() && (licenseInfo().Text || licenseInfo().URL)}
         </pre>
+        <p class="error-text" role="alert" hidden={!error()}>
+          {errorMessage(app.t, error())}
+        </p>
         <div class="dialog-actions">
           <button type="button" class="button secondary" onClick={() => license.close()}>
             {app.t('action.cancel')}
           </button>
-          <button type="button" id="license-accept" class="button" onClick={() => license.close('accept')}>
-            <Icon name="download" />
-            <span>{app.t('action.acceptDownload')}</span>
+          <button type="button" id="license-accept" class="button" disabled={busy()} onClick={accept}>
+            {!d.license()?.renewal && <Icon name="download" />}
+            <span>{app.t(d.license()?.renewal ? 'action.accept' : 'action.acceptDownload')}</span>
           </button>
         </div>
       </dialog>

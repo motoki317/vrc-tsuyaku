@@ -34,10 +34,7 @@ func TestExternalSettingsApplyLikePageSave(t *testing.T) {
 			if change == "glossary-empty" || change == "glossary-missing" {
 				a.settings.Glossary = []glossary.Entry{{SourceLang: "ja", Source: "マヌカ", TargetLang: "en", Target: "Manuka"}}
 			}
-			for id, state := range a.artifacts {
-				state.State = "installed"
-				a.artifacts[id] = state
-			}
+			installAll(a)
 			var self, world atomic.Int32
 			a.prepare = func(ctx context.Context, name config.Flow, _ config.Settings) (pipeline.Stages, error) {
 				if name == "self" {
@@ -52,6 +49,7 @@ func TestExternalSettingsApplyLikePageSave(t *testing.T) {
 			waitFor(t, func() bool { return self.Load() == 1 && world.Load() == 1 })
 			s := cloneSettings(a.settings)
 			s.Flows.Self.Enabled, s.Flows.World.Enabled = false, false
+			accepted := s.LicensesAccepted
 			s.LicensesAccepted = map[string]string{}
 			switch change {
 			case "microphone":
@@ -95,7 +93,7 @@ func TestExternalSettingsApplyLikePageSave(t *testing.T) {
 			got := cloneSettings(a.settings)
 			a.mu.Unlock()
 			s.Flows.Self.Enabled, s.Flows.World.Enabled = true, true
-			s.LicensesAccepted["example"] = "2026-11-09T01:02:03Z"
+			s.LicensesAccepted = accepted
 			if !reflect.DeepEqual(got, cloneSettings(s)) {
 				t.Fatalf("reload differs from page save: %+v, want %+v", got, s)
 			}
@@ -417,10 +415,7 @@ func TestStopWithInvalidExternalSettings(t *testing.T) {
 				a := testApp(t)
 				a.settings.Flows.Self.Microphone = "synthetic-source"
 				a.settings.Chatbox.Address = "127.0.0.1:47123"
-				for id, state := range a.artifacts {
-					state.State = "installed"
-					a.artifacts[id] = state
-				}
+				installAll(a)
 				started := make(chan struct{})
 				a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
 					close(started)

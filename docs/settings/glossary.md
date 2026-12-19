@@ -15,7 +15,3 @@ One entry works in both directions and for both voices. Similar-sounding English
 ## Kana reading
 
 Optional for Japanese. Add a reading for names written in kanji or Latin letters.
-
----
-
-**Before downgrading to v0.2.0 or earlier**, remove all entries to avoid a settings error.

@@ -177,6 +177,46 @@ test('Enter commits immediately and a newer target edit retains the shown pair t
   expect(error.hidden).toBe(true);
 });
 
+test('an installed translator asks once for revised terms without another download', async () => {
+  const state = fixture();
+  for (const value of Object.values(state.artifacts)) value.state = 'installed';
+  Object.assign(state.artifacts.model.artifact, {
+    AcceptanceKey: 'new',
+    Licenses: [{ Name: 'model', Text: 'revised terms' }],
+  });
+  state.settings.LicensesAccepted = { old: '2026-11-10T00:00:00Z' };
+  app.apply(state);
+  app.setScreen('translation');
+  flush();
+  const dialog = find('#license-dialog');
+  expect(dialog.open).toBe(true);
+  expect(find('#license-text').textContent).toBe('revised terms');
+  expect(find('#license-accept').textContent).toBe('Accept');
+  dialog.close();
+  await settle();
+  expect(dialog.open).toBe(false);
+  expect(request).not.toHaveBeenCalled();
+  const button = find('.fc[data-flow=self]');
+  await clickAt(button, 1000);
+  expect(dialog.open).toBe(true);
+  request.mockResolvedValueOnce(response({ error: 'Save failed' }, 409));
+  find('#license-accept').click();
+  await settle();
+  expect(dialog.open).toBe(true);
+  expect(dialog.querySelector('[role=alert]').textContent).toBe('Save failed');
+  request.mockClear();
+  const accepted = structuredClone(state);
+  accepted.settings.LicensesAccepted.new = '2026-12-01T00:00:00Z';
+  request.mockImplementation(() => response(accepted));
+  find('#license-accept').click();
+  await settle();
+  expect(dialog.open).toBe(false);
+  expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/licenses/model', '/api/flows/self/start']);
+  app.apply(accepted);
+  flush();
+  expect(dialog.open).toBe(false);
+});
+
 test('downloads ask for each new license and return focus after cancellation or acceptance', async () => {
   const state = fixture();
   for (const id of ['model', 'en-asr', 'ja-asr']) {

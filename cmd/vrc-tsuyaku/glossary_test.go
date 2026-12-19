@@ -15,10 +15,7 @@ import (
 
 func TestGlossaryChangesReachBothRunningFlows(t *testing.T) {
 	a := testApp(t)
-	for id, artifact := range a.artifacts {
-		artifact.State = "installed"
-		a.artifacts[id] = artifact
-	}
+	installAll(a)
 	a.translator = testTranslator(t)
 	a.settings.Flows.Self.Microphone = "synthetic"
 	a.settings.Flows.World.Target = "ja-easy"

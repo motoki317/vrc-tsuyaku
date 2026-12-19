@@ -343,7 +343,7 @@ func TestLicenseGateBeforeNetwork(t *testing.T) {
 		}
 	}
 	s := config.Defaults()
-	s.LicensesAccepted["plamo-community-license@228a27cc0bb4f111219963848d50a3127c16ca73"] = "2026-11-09T00:00:00Z"
+	s.LicensesAccepted["plamo-community-license@2026-11-09"] = "2026-11-09T00:00:00Z"
 	if _, err = config.Save(m.dataDir, s); err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +352,7 @@ func TestLicenseGateBeforeNetwork(t *testing.T) {
 			t.Fatalf("%s stale consent: %v, hits %d", translator.ID, err, hits)
 		}
 	}
-	s.LicensesAccepted[catalog.PLaMoAcceptanceKey] = "2026-11-09T00:00:00Z"
+	s.LicensesAccepted[catalog.PLaMoAcceptanceKey] = "2026-11-17T00:00:00Z"
 	if _, err = config.Save(m.dataDir, s); err != nil {
 		t.Fatal(err)
 	}

@@ -129,10 +129,7 @@ func TestTemplateSettingsAPI(t *testing.T) {
 
 func TestWorldFlowUsesDefaultTemplate(t *testing.T) {
 	a := testApp(t)
-	for id, artifact := range a.artifacts {
-		artifact.State = "installed"
-		a.artifacts[id] = artifact
-	}
+	installAll(a)
 	a.translator = testTranslator(t)
 	a.settings.Chatbox.Template = "{{.Translation}}"
 	originals := []string{strings.Repeat("a", 80), strings.Repeat("b", 80), "c"}
@@ -201,10 +198,7 @@ func TestWorldFlowUsesDefaultTemplate(t *testing.T) {
 
 func TestTemplateEditsAndErrorsKeepFlowRunning(t *testing.T) {
 	a := testApp(t)
-	for id, artifact := range a.artifacts {
-		artifact.State = "installed"
-		a.artifacts[id] = artifact
-	}
+	installAll(a)
 	listener, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)

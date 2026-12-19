@@ -91,6 +91,10 @@ func (a *app) deleteDownload(id string) error {
 
 // startDownload requires the caller to set accept only after the user accepts the artifact's license.
 func (a *app) startDownload(id string, accept bool) error {
+	return a.prepareArtifact(id, artifactMissing, accept)
+}
+
+func (a *app) prepareArtifact(id string, expected artifactStatus, accept bool) error {
 	a.operations.Lock()
 	defer a.operations.Unlock()
 	a.reloadSettingsLocked()
@@ -109,11 +113,14 @@ func (a *app) startDownload(id string, accept bool) error {
 	if !ok {
 		return fmt.Errorf("unknown artifact %q", id)
 	}
-	if state.State != artifactMissing {
+	if expected == artifactInstalled && state.Artifact.AcceptanceKey == "" {
+		return fmt.Errorf("artifact %s requires no license acceptance", id)
+	}
+	if state.State != expected {
 		return fmt.Errorf("artifact %s is %s", id, state.State)
 	}
 	if key := state.Artifact.AcceptanceKey; key != "" {
-		if accept {
+		if accept && s.LicensesAccepted[key] == "" {
 			s.LicensesAccepted[key] = time.Now().UTC().Format(time.RFC3339)
 			if err := a.writeSettings(s); err != nil {
 				return err
@@ -125,6 +132,11 @@ func (a *app) startDownload(id string, accept bool) error {
 		if s.LicensesAccepted[key] == "" {
 			return download.ErrLicenseRequired
 		}
+	}
+	if expected == artifactInstalled {
+		a.emit("", kindSettings, string(settingsSaved))
+		a.startWaitingFlows()
+		return nil
 	}
 	if err := a.ctx.Err(); err != nil {
 		return err
@@ -182,7 +194,7 @@ func (a *app) startWaitingFlows() {
 	if a.settingsError == "" && a.ctx.Err() == nil {
 		for _, name := range config.FlowNames() {
 			status := a.flows[name].status
-			if s.Flows.Enabled(name) && !status.active() && status.Code == errcode.MissingDownloads && a.checkStart(name, s) == nil {
+			if s.Flows.Enabled(name) && !status.active() && status.waitingForModel() && a.checkStart(name, s) == nil {
 				waiting = append(waiting, name)
 			}
 		}
