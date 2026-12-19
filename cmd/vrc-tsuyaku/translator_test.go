@@ -147,10 +147,6 @@ func TestTranslatorChangeClosesIdleSupervisor(t *testing.T) {
 
 func TestMissingTranslatorWaitsForExplicitDownload(t *testing.T) {
 	a, starts := pendingDownloadApp(t, catalog.PLaMo08B)
-	a.settings.LicensesAccepted[catalog.PLaMoAcceptanceKey] = "2026-11-09T00:00:00Z"
-	if err := a.writeSettings(a.settings); err != nil {
-		t.Fatal(err)
-	}
 	var downloads atomic.Int32
 	a.downloadArtifact = func(_ context.Context, id, _ string, _ func(download.Progress)) error {
 		if id != catalog.PLaMo08B {

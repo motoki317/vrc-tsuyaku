@@ -22,10 +22,7 @@ func TestFlowErrorCodeInStateAndEvents(t *testing.T) {
 			if err := a.saveSettings(s); err != nil {
 				t.Fatal(err)
 			}
-			for id, state := range a.artifacts {
-				state.State = "installed"
-				a.artifacts[id] = state
-			}
+			installAll(a)
 			failure := errors.New("source diagnostic")
 			a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {
 				if code == errcode.Unknown {

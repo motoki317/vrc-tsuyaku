@@ -27,10 +27,7 @@ func TestDraftsKeepSpokenLanguage(t *testing.T) {
 	for _, r := range routes {
 		t.Run(r.draft+"/"+r.final, func(t *testing.T) {
 			a := testApp(t)
-			for id, artifact := range a.artifacts {
-				artifact.State = artifactInstalled
-				a.artifacts[id] = artifact
-			}
+			installAll(a)
 			a.translator = testTranslator(t)
 			a.settings.Flows.World = config.WorldFlow{Spoken: r.draft, Target: "ko", Streaming: true}
 			const prefix = 63 * vad.WindowSamples
@@ -117,10 +114,7 @@ func TestLanguageAndReadingTimeChangesReachRunningPipeline(t *testing.T) {
 			if flow == "world" {
 				a.settings.Flows.World.Spoken = tc.spoken
 			}
-			for id, artifact := range a.artifacts {
-				artifact.State = "installed"
-				a.artifacts[id] = artifact
-			}
+			installAll(a)
 			a.settings.Flows.Self.Microphone = "synthetic"
 			a.settings.Chatbox.Address = "127.0.0.1:47123"
 			executable, err := os.Executable()
@@ -245,12 +239,7 @@ func TestSpokenChangeStopsBeforePublishingAndNeedsDownload(t *testing.T) {
 			}
 			a.settings.Flows.Self.Microphone = "synthetic"
 			a.settings.Chatbox.Address = "127.0.0.1:47123"
-			for id, artifact := range a.artifacts {
-				if id != tc.missing {
-					artifact.State = "installed"
-				}
-				a.artifacts[id] = artifact
-			}
+			installAll(a, tc.missing)
 			ready := make(chan struct{})
 			a.prepare = func(ctx context.Context, name config.Flow, s config.Settings) (pipeline.Stages, error) {
 				close(ready)

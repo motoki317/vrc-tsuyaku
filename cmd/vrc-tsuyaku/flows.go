@@ -12,6 +12,7 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
 	"github.com/motoki317/vrc-tsuyaku/internal/chatbox"
 	"github.com/motoki317/vrc-tsuyaku/internal/config"
+	"github.com/motoki317/vrc-tsuyaku/internal/download"
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 	"github.com/motoki317/vrc-tsuyaku/internal/glossary"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
@@ -39,6 +40,10 @@ func flowError(err error) flowState {
 
 func (s flowState) active() bool {
 	return s.State == flowStarting || s.State == flowRunning
+}
+
+func (s flowState) waitingForModel() bool {
+	return s.Code == errcode.MissingDownloads || s.Code == errcode.LicenseRequired
 }
 
 type flowRun struct {
@@ -183,8 +188,11 @@ func (a *app) checkStart(name config.Flow, s config.Settings) error {
 		return err
 	}
 	for _, id := range required {
-		if a.artifacts[id].State != artifactInstalled {
-			missing = append(missing, a.artifacts[id].Artifact.Name)
+		state := a.artifacts[id]
+		if state.State != artifactInstalled {
+			missing = append(missing, state.Artifact.Name)
+		} else if key := state.Artifact.AcceptanceKey; key != "" && s.LicensesAccepted[key] == "" {
+			return errcode.With(errcode.LicenseRequired, download.ErrLicenseRequired)
 		}
 	}
 	if len(missing) > 0 {

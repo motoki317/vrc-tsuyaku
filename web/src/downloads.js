@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, createStore, flush } from 'solid-js';
+import { createEffect, createMemo, createSignal, createStore, flush, untrack } from 'solid-js';
 
 export const flows = ['self', 'world'];
 export const flowKey = { self: 'Self', world: 'World' };
@@ -65,6 +65,20 @@ export function createDownloads(app) {
   const [errors, setErrors] = createStore({});
   const [batch, setBatch] = createStore({});
   const [license, setLicense] = createSignal(null);
+  const key = id => artifacts()[id].artifact.AcceptanceKey;
+  const needsLicense = id => key(id) && !app.settings().LicensesAccepted?.[key(id)];
+  const renewal = createMemo(() => {
+    if (!app.settings() || app.state.settingsError || app.state.instance?.state === 'waiting') return;
+    const id = translator();
+    if (artifacts()[id]?.state === 'installed' && needsLicense(id)) return id;
+  });
+  function renew(opener) {
+    if (license() || app.phase()) return false;
+    return new Promise(resolve => setLicense({ ids: [renewal()], opener, renewal: true, resolve }));
+  }
+  createEffect(renewal, id => {
+    if (id) untrack(renew);
+  });
   const [deletion, setDeletion] = createSignal(null);
   const awaited = { self: new Set(), world: new Set() };
   const [ringing, setRinging] = createStore({});
@@ -144,8 +158,7 @@ export function createDownloads(app) {
     };
     ids = ids.filter(id => startable(id) && !pending[id]).sort((a, b) => rank(a) - rank(b) || bytes([a]) - bytes([b]));
     if (!ids.length) return;
-    const key = id => artifacts()[id].artifact.AcceptanceKey;
-    const unaccepted = ids.filter(id => key(id) && !app.settings().LicensesAccepted?.[key(id)]);
+    const unaccepted = ids.filter(needsLicense);
     for (const k of new Set(unaccepted.map(key))) {
       const accepted = await new Promise(resolve => {
         setLicense({ ids: unaccepted.filter(id => key(id) === k), opener, resolve });
@@ -207,6 +220,8 @@ export function createDownloads(app) {
     pending,
     errors,
     ringing,
+    renewal,
+    renew,
     license,
     setLicense,
     deletion,

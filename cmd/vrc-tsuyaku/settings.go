@@ -178,7 +178,7 @@ func (a *app) applySettings(s config.Settings, text settingsText) {
 			changed = changed || old.Flows.Self.Microphone != s.Flows.Self.Microphone || old.Chatbox.Address != s.Chatbox.Address
 		}
 		status := a.flows[name].status
-		waiting := requirementsChanged && s.Flows.Enabled(name) && status.Code == errcode.MissingDownloads
+		waiting := requirementsChanged && s.Flows.Enabled(name) && status.waitingForModel()
 		if changed && (status.active() || waiting) {
 			restart = append(restart, name)
 		}

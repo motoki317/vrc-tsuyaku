@@ -69,11 +69,18 @@ function FlowControl({ app, downloads: d, flow }) {
       retryButton.hidden = !canRetry;
     },
   );
+  async function start(opener) {
+    if (d.renewal()) {
+      if (!(await d.renew(opener)) || app.phase() || pair().Enabled) return;
+    }
+    request.change('start');
+  }
   function press(event) {
     const command = action();
     if (!command || event.timeStamp - request.lastClick < 500) return;
     request.lastClick = event.timeStamp;
     if (command === 'download') d.start(view().ids, button);
+    else if (command === 'start') start(button);
     else request.change(command);
   }
   const ring = () => kind() === 'off' && action() === 'start' && (app.log.empty() || d.ringing[flow]);
@@ -139,7 +146,7 @@ function FlowControl({ app, downloads: d, flow }) {
           type="button"
           class="button secondary compact"
           ref={el => (retryButton = el)}
-          onClick={() => request.change('start')}
+          onClick={() => start(retryButton)}
         >
           <Icon name="rotate-ccw" />
           <span>{app.t('action.tryAgain')}</span>

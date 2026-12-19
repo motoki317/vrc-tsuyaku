@@ -94,10 +94,7 @@ func instanceRequest(t *testing.T, a *app, path string, status int) *httptest.Re
 
 func TestInstanceGateAndAutomaticStart(t *testing.T) {
 	a, other := waitingApp(t, "http://127.0.0.1:50000/", 4242)
-	for id, state := range a.artifacts {
-		state.State = "installed"
-		a.artifacts[id] = state
-	}
+	installAll(a)
 	a.settings.Flows.Self.Enabled, a.settings.Flows.World.Enabled = true, true
 	if err := a.writeSettings(a.settings); err != nil {
 		t.Fatal(err)
@@ -173,10 +170,7 @@ func TestInstanceGateAndAutomaticStart(t *testing.T) {
 func TestInstanceStartBeside(t *testing.T) {
 	a, other := waitingApp(t, "http://127.0.0.1:50000/", 4242)
 	a.settings.Flows.Self.Enabled = true
-	for id, state := range a.artifacts {
-		state.State = "installed"
-		a.artifacts[id] = state
-	}
+	installAll(a)
 	var starts atomic.Int32
 	a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
 		starts.Add(1)

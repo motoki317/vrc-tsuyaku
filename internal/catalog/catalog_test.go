@@ -163,7 +163,7 @@ func TestPLaMoLicenseAvailableOffline(t *testing.T) {
 	for _, translator := range Translators() {
 		t.Run(translator.ID, func(t *testing.T) {
 			a, _ := Lookup(translator.Artifact, "linux")
-			if a.AcceptanceKey != "plamo-community-license@2026-11-09" {
+			if a.AcceptanceKey != "plamo-community-license@2026-11-17" {
 				t.Fatalf("license acceptance key = %q", a.AcceptanceKey)
 			}
 			if len(a.Licenses) != 1 || !strings.Contains(a.Licenses[0].Text, "legal guardian") {
@@ -173,7 +173,7 @@ func TestPLaMoLicenseAvailableOffline(t *testing.T) {
 				t.Fatalf("required credit = %q, want Built with PLaMo", a.Licenses[0].Credit)
 			}
 			sum := sha256.Sum256([]byte(a.Licenses[0].Text))
-			if hex.EncodeToString(sum[:]) != "ca0c5e90f6de6799fc2d2d4f2b2647cc088444c19f286f689e525d4ad28f9ed6" {
+			if hex.EncodeToString(sum[:]) != "0a91796807d0f1641a0543f2ace9a973190d3acd71a6336251988af410d6c2f7" {
 				t.Fatal("embedded license differs from pinned bytes")
 			}
 		})
@@ -185,8 +185,8 @@ func TestPLaMoPin(t *testing.T) {
 		id, base, file, hash string
 		size                 int64
 	}{
-		{PLaMo, "https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/resolve/4f672106b847200bfdc0f6af6c321cd94eba1aed/", "plamo-3-translate-2b-Q4_K_M.gguf", "1ffd9073afcc70e35ccc942428aa2b73d7aa2b9ea779bf504b775369e0276c13", 1807203040},
-		{PLaMo08B, "https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/1cf96ae02133958a20074bfdfab76517bb737d00/", "plamo-3-translate-0.8b-Q4_K_M.gguf", "70891ec70dc7ab4205745a38307867c2881b99239f20327927633abfe4bc9ec6", 573126848},
+		{PLaMo, "https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/resolve/784723518cc5a92bdca184a79b4b9934c9543b2d/", "plamo-3-translate-2b-Q4_K_M.gguf", "1ffd9073afcc70e35ccc942428aa2b73d7aa2b9ea779bf504b775369e0276c13", 1807203040},
+		{PLaMo08B, "https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/437115d67f543bcf630eac1cdc0735f8cdee4b2e/", "plamo-3-translate-0.8b-Q4_K_M.gguf", "70891ec70dc7ab4205745a38307867c2881b99239f20327927633abfe4bc9ec6", 573126848},
 	} {
 		for _, goos := range []string{"linux", "windows"} {
 			t.Run(tc.id+"/"+goos, func(t *testing.T) {

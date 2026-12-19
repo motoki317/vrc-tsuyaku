@@ -55,6 +55,7 @@
   "label.word": "Word",
   "label.world": "Others' voices",
 
+  "action.accept": "Accept",
   "action.acceptDownload": "Accept and download",
   "action.addEntry": "Add word",
   "action.cancel": "Cancel",
@@ -192,6 +193,7 @@
   "error.code.instance_not_stopped": "It did not stop. Close its console window.",
   "error.code.instance_pending": "First stop the earlier VRC\u00a0Tsuyaku, or start this one beside it.",
   "error.code.microphone_unavailable": "The microphone is unavailable. Choose another in Audio, then try again.",
+  "error.code.license_required": "Accept the model license to start translation.",
   "error.code.missing_downloads": "Downloads are missing. Download them, then try again.",
   "error.code.multiple_applications": "More than one VRChat is running. Close the extra ones, then try again.",
   "error.code.settings_changed": "settings.yaml changed while saving. Try again.",

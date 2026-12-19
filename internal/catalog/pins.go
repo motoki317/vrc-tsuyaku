@@ -17,7 +17,7 @@ const (
 	parakeetBase   = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/"
 	parakeetV3Base = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/"
 	plamoBase      = "https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/resolve/" + plamoRevision + "/"
-	plamo08Base    = "https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/1cf96ae02133958a20074bfdfab76517bb737d00/"
+	plamo08Base    = "https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/437115d67f543bcf630eac1cdc0735f8cdee4b2e/"
 )
 
 func plamoArtifact(name, base, file string, size int64, hash string, memoryBytes int64) entry {

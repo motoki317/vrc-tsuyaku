@@ -12,6 +12,7 @@ const (
 	SettingsChanged Code = "settings_changed"
 	// MissingDownloads asks the player to download the flow's missing artifacts.
 	MissingDownloads Code = "missing_downloads"
+	LicenseRequired  Code = "license_required"
 	// InstancePending asks the player to stop earlier instances or start beside them.
 	InstancePending Code = "instance_pending"
 	// InstanceNotStopped asks the player to close the earlier instance's console window.

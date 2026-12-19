@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -31,19 +32,24 @@ func seedSafeFlowSettings(t *testing.T, a *app) {
 	a.settings = s
 }
 
+func installAll(a *app, missing ...string) {
+	for id, state := range a.artifacts {
+		if slices.Contains(missing, id) {
+			continue
+		}
+		state.State = artifactInstalled
+		a.artifacts[id] = state
+		if key := state.Artifact.AcceptanceKey; key != "" {
+			a.settings.LicensesAccepted[key] = "2026-12-01T00:00:00Z"
+		}
+	}
+}
+
 func pendingDownloadApp(t *testing.T, missing ...string) (*app, *atomic.Int32) {
 	t.Helper()
 	a := testApp(t)
 	seedSafeFlowSettings(t, a)
-	for id, state := range a.artifacts {
-		state.State = "installed"
-		a.artifacts[id] = state
-	}
-	for _, id := range missing {
-		state := a.artifacts[id]
-		state.State = "missing"
-		a.artifacts[id] = state
-	}
+	installAll(a, missing...)
 	a.settings.Flows.Self.Enabled = true
 	a.settings.Flows.World.Enabled = true
 	if err := a.writeSettings(a.settings); err != nil {
@@ -57,6 +63,30 @@ func pendingDownloadApp(t *testing.T, missing ...string) (*app, *atomic.Int32) {
 	}
 	a.downloadArtifact = func(context.Context, string, string, func(download.Progress)) error { return nil }
 	return a, starts
+}
+
+func TestInstalledLicenseRenewal(t *testing.T) {
+	a, starts := pendingDownloadApp(t)
+	a.settings.LicensesAccepted = map[string]string{"plamo-community-license@2026-11-09": "2026-11-10T00:00:00Z"}
+	if err := a.writeSettings(a.settings); err != nil {
+		t.Fatal(err)
+	}
+	a.downloadArtifact = func(context.Context, string, string, func(download.Progress)) error {
+		t.Error("renewal fetched an installed model")
+		return nil
+	}
+	a.startEnabled()
+	if w := request(a, "POST", "/api/flows/self/start", ""); w.Code != http.StatusConflict {
+		t.Fatalf("old consent allowed startup: %d", w.Code)
+	}
+	if w := request(a, "POST", "/api/licenses/"+catalog.PLaMo, ""); w.Code != http.StatusOK {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	waitFor(t, func() bool { return starts.Load() == 2 })
+	saved, err := config.Load(a.dir)
+	if err != nil || saved.LicensesAccepted[catalog.PLaMoAcceptanceKey] == "" {
+		t.Fatal(saved.LicensesAccepted, err)
+	}
 }
 
 func TestDownloadAcceptancePreservesExternalSettings(t *testing.T) {

@@ -45,6 +45,13 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings", a.handleSaveSettings)
 	// Save the self or world flow's enabled state and start or stop it. A start with missing downloads returns 409.
 	mux.HandleFunc("POST /api/flows/{name}/{action}", a.handleChangeFlow)
+	mux.HandleFunc("POST /api/licenses/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if err := a.prepareArtifact(r.PathValue("id"), artifactInstalled, true); err != nil {
+			apiError(w, err, http.StatusConflict)
+			return
+		}
+		writeJSON(w, a.snapshot())
+	})
 	// Start a missing artifact's download. Read license acceptance from the required JSON body.
 	mux.HandleFunc("POST /api/downloads/{id}", a.handleStartDownload)
 	// Delete an installed artifact's files. Return 409 while a download or an active flow uses them.

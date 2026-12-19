@@ -18,14 +18,14 @@ const (
 	PLaMo08B      = "plamo-3-translate-0.8b-q4_k_m"
 	LlamaCPP      = "llama.cpp-b12201-cpu"
 	ONNXRuntime   = "onnxruntime-1.31.1-cpu"
-	plamoRevision = "4f672106b847200bfdc0f6af6c321cd94eba1aed"
+	plamoRevision = "784723518cc5a92bdca184a79b4b9934c9543b2d"
 )
 
 // RetiredHaas is the previous installation directory, not a downloadable ID.
 const RetiredHaas = "haas-ja-v1.0-int8"
 
 // PLaMoAcceptanceKey names the license text so models can share saved consent.
-const PLaMoAcceptanceKey = "plamo-community-license@2026-11-09"
+const PLaMoAcceptanceKey = "plamo-community-license@2026-11-17"
 
 //go:embed licenses/plamo-community.txt
 var plamoLicense string
@@ -54,7 +54,7 @@ type Source struct {
 }
 
 // Artifact describes a complete installation. A nonempty AcceptanceKey must be
-// present in saved settings before download. Languages uses the codes in translation.go.
+// present in saved settings before download or use. Languages uses the codes in translation.go.
 type Artifact struct {
 	ID, Name, AcceptanceKey string
 	MemoryBytes             int64

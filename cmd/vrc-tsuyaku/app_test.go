@@ -109,10 +109,7 @@ func (f levelFlowInput) feed(t *testing.T, sample float32) float32 {
 func levelTestApp(t *testing.T) (*app, map[string]levelFlowInput) {
 	t.Helper()
 	a := testApp(t)
-	for id, artifact := range a.artifacts {
-		artifact.State = "installed"
-		a.artifacts[id] = artifact
-	}
+	installAll(a)
 	a.translator = testTranslator(t)
 	inputs := make(map[string]levelFlowInput)
 	for _, name := range []string{"self", "world"} {
@@ -310,10 +307,7 @@ func TestMissingDownloadsRejectStartWithoutEnabling(t *testing.T) {
 			if after, err := os.ReadFile(filepath.Join(a.dir, "settings.yaml")); err != nil || !bytes.Equal(after, fileBefore) {
 				t.Fatal("refused start wrote settings", err)
 			}
-			for id, state := range a.artifacts {
-				state.State = "installed"
-				a.artifacts[id] = state
-			}
+			installAll(a)
 			if got := a.flows[config.Flow(flow)].status; got.State != "error" || got.Code != errcode.MissingDownloads || a.flows[config.Flow(flow)].cancel != nil {
 				t.Fatal("artifact availability changed the flow", got)
 			}
@@ -325,10 +319,7 @@ func TestStartKeepsActiveRun(t *testing.T) {
 	for _, phase := range []string{"starting", "running"} {
 		t.Run(phase, func(t *testing.T) {
 			a := testApp(t)
-			for id, artifact := range a.artifacts {
-				artifact.State = "installed"
-				a.artifacts[id] = artifact
-			}
+			installAll(a)
 			var starts atomic.Int32
 			a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
 				starts.Add(1)
@@ -378,10 +369,7 @@ func TestStartKeepsActiveRun(t *testing.T) {
 
 func TestFailedStartReleasesContext(t *testing.T) {
 	a := testApp(t)
-	for id, artifact := range a.artifacts {
-		artifact.State = "installed"
-		a.artifacts[id] = artifact
-	}
+	installAll(a)
 	contexts := make(chan context.Context, 1)
 	var releases atomic.Int32
 	a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
@@ -539,10 +527,7 @@ func TestStopEmitsOnce(t *testing.T) {
 		t.Run(phase, func(t *testing.T) {
 			a := testApp(t)
 			a.settings.Flows.World.Enabled = true
-			for id, artifact := range a.artifacts {
-				artifact.State = "installed"
-				a.artifacts[id] = artifact
-			}
+			installAll(a)
 			ready := make(chan struct{})
 			a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
 				close(ready)
@@ -595,10 +580,7 @@ func TestStopEmitsOnce(t *testing.T) {
 
 func TestStopRacesNormalCompletion(t *testing.T) {
 	a := testApp(t)
-	for id, artifact := range a.artifacts {
-		artifact.State = "installed"
-		a.artifacts[id] = artifact
-	}
+	installAll(a)
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -706,10 +688,7 @@ func TestSettingsAndFlowLifecycle(t *testing.T) {
 	a.settings.Flows.Self.Enabled = true
 	var starts atomic.Int32
 	a.mu.Lock()
-	for id, state := range a.artifacts {
-		state.State = "installed"
-		a.artifacts[id] = state
-	}
+	installAll(a)
 	a.mu.Unlock()
 	a.prepare = func(ctx context.Context, name config.Flow, s config.Settings) (pipeline.Stages, error) {
 		starts.Add(1)
@@ -770,10 +749,7 @@ func TestSettingsOnlyRestartActiveFlows(t *testing.T) {
 			for _, change := range []string{"enabled", "microphone", "address", "spoken", "target", "template"} {
 				t.Run(flow+"/"+phase+"/"+change, func(t *testing.T) {
 					a := testApp(t)
-					for id, artifact := range a.artifacts {
-						artifact.State = "installed"
-						a.artifacts[id] = artifact
-					}
+					installAll(a)
 					s := cloneSettings(a.settings)
 					s.Flows.Self.Enabled = flow == "self"
 					s.Flows.World.Enabled = flow == "world"
@@ -1008,10 +984,7 @@ func TestSettingsPreserveLicenseAcceptance(t *testing.T) {
 func TestStopQueuedModelStartup(t *testing.T) {
 	a := testApp(t)
 	a.mu.Lock()
-	for id, state := range a.artifacts {
-		state.State = "installed"
-		a.artifacts[id] = state
-	}
+	installAll(a)
 	a.mu.Unlock()
 	a.modelTurn <- struct{}{} // Another flow is still initializing its models.
 	defer func() { <-a.modelTurn }()
