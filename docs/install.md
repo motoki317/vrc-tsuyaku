@@ -21,7 +21,7 @@ Download [vrc-tsuyaku-linux.tar.gz](https://github.com/motoki317/vrc-tsuyaku/rel
 
 Follow the setup page in your browser. If your chatbox stays empty, enable OSC in VRChat: Action Menu → Options → OSC → Enabled.
 
-![The setup page with Download all](./assets/setup.png)
+![The Download all button below the language choices](./assets/setup.png)
 
 ## Update or uninstall
 

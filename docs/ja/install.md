@@ -21,7 +21,7 @@ VRC TsuyakuはVRChatとは別にメモリとディスクを使います。Intel 
 
 ブラウザーに開いた画面に沿ってセットアップします。チャットボックスに何も表示されない場合は、VRChatでOSCを有効にしてください。アクションメニューでOptions → OSC → Enabledを選びます。
 
-![「すべてダウンロード」がある最初の画面](../assets/setup.ja.png)
+![言語の選択欄の下にある「すべてダウンロード」ボタン](../assets/setup.ja.png)
 
 ## 更新・アンインストール {#update-or-uninstall}
 

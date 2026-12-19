@@ -6,6 +6,8 @@ VRC Tsuyaku translates speech in VRChat on your PC’s CPU and sends your voice 
 
 The Translation screen has a switch for each flow, and each flow has its own spoken language and translation language.
 
+![The My voice and Others’ voices switches at the bottom of the Translation screen](./assets/flows.png)
+
 - My voice listens to your microphone. The app shows each translation on the page and sends it over OSC to VRChat on the same PC, which shows it to other players in your chatbox ([Chatbox](settings/chatbox.md)).
 - Others’ voices listens to everything that VRChat plays, including songs and videos, and shows translations only on the page.
 
