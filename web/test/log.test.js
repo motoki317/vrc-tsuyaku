@@ -349,6 +349,11 @@ test('drafts replace speech dots without logging, announcing or acquiring delive
     flush();
     expect(document.querySelector('#ghosts').hidden).toBe(true);
     expect(document.querySelector('#dots-self .line').textContent).toBe('今日');
+    emit('partial', undefined, { original: '今日', sourceLang: 'ja', text: 'Today', targetLang: 'en' });
+    emit('partial', undefined, { flow: 'world', original: 'Now', sourceLang: 'en', text: '今', targetLang: 'ja' });
+    flush();
+    expect(document.querySelector('#dots-self .secondary[lang=en]').textContent).toBe('Today');
+    expect(document.querySelector('#dots-world .primary[lang=ja]').textContent).toBe('今');
     emit('partial', undefined, { original: '今日は', sourceLang: 'ja' });
     emit('partial', undefined, { flow: 'world', original: '別' });
     await vi.advanceTimersByTimeAsync(100);

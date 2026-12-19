@@ -331,7 +331,7 @@ option, optgroup { background: var(--surface); color: var(--fg); }
 .dots i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes dot { 30% { opacity: 1; } 60% { opacity: 0.35; } }
 .speaking .bubble { padding: 10px 16px; }
-.speaking .line { margin-right: 8px; }
+.speaking span.line { margin-right: 8px; }
 .speaking .bubble:has(.line) { border: 1px dashed currentColor; }
 .pill { display: flex; justify-content: center; }
 .pill-body {
