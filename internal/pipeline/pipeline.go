@@ -56,8 +56,8 @@ const (
 // A message is one or more phrases that Run's last stage shows together.
 // Into names the message's first phrase and stays fixed over a chain of merges.
 // A merged event carries the joined originals and translations in Original and Text.
-// A page event carries the written text under its phrase's ID. When Run's last
-// stage merges the phrase into the page on screen, the text also holds earlier phrases.
+// When one write folds several finals, only the first gets a page event.
+// Its text may also include earlier phrases still on screen.
 type Event struct {
 	PhraseID   uint64       `json:"phraseId,omitempty"`
 	Into       uint64       `json:"into,omitempty"`
@@ -116,6 +116,7 @@ type Stages struct {
 	Translate        Translator
 	TranslatePartial Translator
 	TryPartial       func(context.Context, string) (time.Time, error)
+	WaitForToken     func(context.Context) error
 	Send             func(ctx context.Context, page string) error
 	Emit             func(Event)
 }
@@ -458,6 +459,7 @@ func translate(ctx context.Context, s Stages, texts <-chan result, translations 
 func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-chan result, emit func(Event)) error {
 	display := display{send: s.Send, emit: emit}
 	var candidate revision
+	var ready []result
 	for {
 		var retry <-chan time.Time
 		if candidate.ctx != nil && phrases.pendingFinals.Load() == 0 {
@@ -468,41 +470,57 @@ func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-ch
 				retry = time.After(time.Until(due))
 			}
 		}
-		var r result
-		var ok bool
-		select {
-		case <-ctx.Done():
-			return context.Cause(ctx)
-		case candidate = <-phrases.pages:
-			continue
-		case <-retry:
-			continue
-		case r, ok = <-translations:
-			if !ok {
-				return nil
+		if len(ready) == 0 {
+			var r result
+			var ok bool
+			select {
+			case <-ctx.Done():
+				return context.Cause(ctx)
+			case candidate = <-phrases.pages:
+				continue
+			case <-retry:
+				continue
+			case r, ok = <-translations:
+				if !ok {
+					return nil
+				}
 			}
+			ready = append(ready, r)
 		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		r := ready[0]
 		if r.followsSkip {
 			display.breakJoin()
 		}
-		message := chatbox.Message{Original: r.original, Translation: r.translation, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang}
-		err := display.show(ctx, r.id, r.settings.Template, r.settings.ReadingTime, message)
-		phrases.pendingFinals.Add(-1)
-		if err != nil {
-			if ctx.Err() != nil {
-				return context.Cause(ctx)
+		var err error
+		if s.Send != nil && s.WaitForToken != nil {
+			err = s.WaitForToken(ctx)
+			for range len(translations) {
+				ready = append(ready, <-translations)
 			}
-			emit(Event{PhraseID: r.id, Kind: KindError, Code: errcode.Of(err), Text: err.Error(), SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang})
-			if errors.Is(err, chatbox.ErrTemplate) {
-				continue
-			}
-			return err
 		}
-		if s.Send != nil {
-			emit(Event{PhraseID: r.id, Kind: KindSent, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang})
+		n := 1
+		if err == nil {
+			n, err = display.write(ctx, ready)
+		}
+		phrases.pendingFinals.Add(-int32(n))
+		for _, item := range ready[:n] {
+			e := Event{PhraseID: item.id, Kind: KindSent, SourceLang: item.settings.SourceLang, TargetLang: item.settings.TargetLang}
+			if err != nil {
+				if ctx.Err() != nil {
+					return context.Cause(ctx)
+				}
+				e.Kind, e.Code, e.Text = KindError, errcode.Of(err), err.Error()
+			}
+			if s.Send != nil {
+				emit(e)
+			}
+		}
+		ready = ready[n:]
+		if err != nil && !errors.Is(err, chatbox.ErrTemplate) {
+			return err
 		}
 	}
 }

@@ -44,14 +44,38 @@ func (d *display) joined(format string, m chatbox.Message) chatbox.Message {
 	return joined.Join(m)
 }
 
-func (d *display) show(ctx context.Context, id uint64, format string, reading chatbox.ReadingTime, m chatbox.Message) error {
+func (r result) message() chatbox.Message {
+	return chatbox.Message{Original: r.original, Translation: r.translation, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang}
+}
+
+func (d *display) write(ctx context.Context, ready []result) (int, error) {
+	first := ready[0]
+	format := first.settings.Template
+	m := first.message()
 	page, _, err := chatbox.Fit(format, m)
 	if err != nil && d.send == nil {
 		d.breakJoin()
-		return nil
+		return 1, nil
 	}
 	if page == "" || err != nil {
-		return err
+		return 1, err
+	}
+	n := 1
+	for _, r := range ready[1:] {
+		next := r.message()
+		if r.followsSkip || r.settings.Template != format || next.SourceLang != m.SourceLang || next.TargetLang != m.TargetLang {
+			break
+		}
+		if text, _, err := chatbox.Fit(format, next); err != nil || text == "" {
+			break
+		}
+		joined := m.Join(next)
+		text, _, err := chatbox.Fit(format, joined)
+		if err != nil || text == "" {
+			break
+		}
+		page, m = text, joined
+		n++
 	}
 	joined := d.joined(format, m)
 	if d.send != nil {
@@ -63,26 +87,35 @@ func (d *display) show(ctx context.Context, id uint64, format string, reading ch
 			}
 		}
 		if err := d.send(ctx, page); err != nil {
-			return err
+			return n, err
 		}
 	}
 	shown := time.Now()
-	w := window{m, shown.Add(reading.Duration(m))}
+	d.format = format
+	if d.send != nil {
+		d.emit(Event{PhraseID: first.id, Kind: KindPage, Text: page, SourceLang: m.SourceLang, TargetLang: m.TargetLang})
+	}
+	for _, r := range ready[:n] {
+		d.record(r, shown)
+	}
+	return n, nil
+}
+
+func (d *display) record(r result, shown time.Time) {
+	m := r.message()
+	w := window{m, shown.Add(r.settings.ReadingTime.Duration(m))}
 	if d.send != nil {
 		d.visible = append(d.visible, w)
-		d.emit(Event{PhraseID: id, Kind: KindPage, Text: page, SourceLang: m.SourceLang, TargetLang: m.TargetLang})
 	}
-	d.format = format
 	if shown.Before(d.bubble.until) {
 		joined := d.bubble.message.Join(m)
-		if text, trimmed, err := chatbox.Fit(format, joined); err == nil && !trimmed && text != "" {
+		if text, trimmed, err := chatbox.Fit(d.format, joined); err == nil && !trimmed && text != "" {
 			d.bubble = window{joined, w.until}
-			d.emit(Event{PhraseID: id, Kind: KindMerged, Into: d.firstID, Original: joined.Original, Text: joined.Translation, SourceLang: m.SourceLang, TargetLang: m.TargetLang})
-			return nil
+			d.emit(Event{PhraseID: r.id, Kind: KindMerged, Into: d.firstID, Original: joined.Original, Text: joined.Translation, SourceLang: m.SourceLang, TargetLang: m.TargetLang})
+			return
 		}
 	}
-	d.bubble, d.firstID = w, id
-	return nil
+	d.bubble, d.firstID = w, r.id
 }
 
 func (d *display) tryPartial(r revision, send func(context.Context, string) (time.Time, error)) time.Time {

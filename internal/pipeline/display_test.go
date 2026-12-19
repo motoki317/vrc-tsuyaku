@@ -223,3 +223,8 @@ func TestDisplayWindows(t *testing.T) {
 		}
 	})
 }
+
+func (d *display) show(ctx context.Context, id uint64, format string, reading chatbox.ReadingTime, m chatbox.Message) error {
+	_, err := d.write(ctx, []result{{id: id, original: m.Original, translation: m.Translation, settings: PhraseSettings{SourceLang: m.SourceLang, TargetLang: m.TargetLang, Template: format, ReadingTime: reading}}})
+	return err
+}

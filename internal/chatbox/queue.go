@@ -15,18 +15,18 @@ import (
 )
 
 const (
-	PageInterval    = 1500 * time.Millisecond
+	// https://docs.vrchat.com/docs/vrchat-202621
+	burst           = 5
+	refill          = 5 * time.Second / burst
 	PartialInterval = 2 * time.Second
 )
 
 // Queue sends messages to one UDP destination.
-// Keep one Queue while its caller stops and restarts sending so writes stay
-// 1.5 s apart for VRChat's spam timeout.
 type Queue struct {
 	conn        io.WriteCloser
 	turn        chan struct{}
 	closed      chan struct{}
-	next        time.Time
+	fullAt      time.Time
 	nextPartial time.Time
 	closeOnce   sync.Once
 	closeErr    error
@@ -62,13 +62,12 @@ func NewQueue(conn io.WriteCloser) *Queue {
 	return &Queue{conn: conn, turn: make(chan struct{}, 1), closed: make(chan struct{})}
 }
 
-// Send writes one rendered page, at least 1.5 seconds after the previous write attempt finished.
 // Concurrent calls cannot overlap writes.
 // Cancellation stops a pending page, including while waiting behind another Send.
 // Cancellation cannot interrupt an active UDP write, but Close can. Send leaves retries to the caller.
 // A successful UDP write confirms only that the OS took the packet.
 func (q *Queue) Send(ctx context.Context, page string) error {
-	_, err := q.send(ctx, page, false)
+	_, err := q.send(ctx, &page, false)
 	return err
 }
 
@@ -76,10 +75,12 @@ func (q *Queue) Send(ctx context.Context, page string) error {
 // not elapsed, it returns the earliest retry time so the caller can retry later
 // if the revision is still current.
 func (q *Queue) TryPartial(ctx context.Context, page string) (time.Time, error) {
-	return q.send(ctx, page, true)
+	return q.send(ctx, &page, true)
 }
 
-func (q *Queue) send(ctx context.Context, page string, partial bool) (retry time.Time, err error) {
+func (q *Queue) Wait(ctx context.Context) error { _, err := q.send(ctx, nil, false); return err }
+
+func (q *Queue) send(ctx context.Context, page *string, partial bool) (retry time.Time, err error) {
 	defer func() {
 		if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			err = errcode.With(errcode.ChatboxSend, err)
@@ -104,15 +105,15 @@ func (q *Queue) send(ctx context.Context, page string, partial bool) (retry time
 	if err := q.check(ctx); err != nil {
 		return time.Time{}, err
 	}
+	due := q.fullAt.Add(-(burst - 1) * refill)
 	if partial {
-		due := q.next
 		if q.nextPartial.After(due) {
 			due = q.nextPartial
 		}
 		if time.Now().Before(due) {
 			return due, nil
 		}
-	} else if delay := time.Until(q.next); delay > 0 {
+	} else if delay := time.Until(due); delay > 0 {
 		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
@@ -124,15 +125,22 @@ func (q *Queue) send(ctx context.Context, page string, partial bool) (retry time
 		case <-timer.C:
 		}
 	}
-	packet := encodePage(page)
+	if page == nil {
+		return time.Time{}, nil
+	}
+	packet := encodePage(*page)
 	if err := q.check(ctx); err != nil {
 		return time.Time{}, err
 	}
 	if partial {
 		q.nextPartial = time.Now().Add(PartialInterval)
 	}
+	now := time.Now()
+	if q.fullAt.Before(now) {
+		q.fullAt = now
+	}
+	q.fullAt = q.fullAt.Add(refill)
 	n, err := q.conn.Write(packet)
-	q.next = time.Now().Add(PageInterval)
 	if err == nil && n != len(packet) {
 		err = io.ErrShortWrite
 	}
