@@ -148,18 +148,26 @@ func Render(format string, message Message) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	text, err := execute(t, message)
+	if err != nil {
+		return nil, err
+	}
+	return pages(text), nil
+}
+
+func execute(t *template.Template, message Message) (string, error) {
 	var rendered strings.Builder
 	if err := t.Execute(&rendered, message); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrTemplate, err)
+		return "", fmt.Errorf("%w: %w", ErrTemplate, err)
 	}
 	text := rendered.String()
 	if !utf8.ValidString(text) {
-		return nil, fmt.Errorf("%w: text must be valid UTF-8", ErrTemplate)
+		return "", fmt.Errorf("%w: text must be valid UTF-8", ErrTemplate)
 	}
 	if strings.ContainsRune(text, 0) {
-		return nil, fmt.Errorf("%w: text must not contain NUL", ErrTemplate)
+		return "", fmt.Errorf("%w: text must not contain NUL", ErrTemplate)
 	}
-	return pages(text), nil
+	return strings.TrimSpace(text), nil
 }
 
 func RenderPartial(format string, m Message) string {
