@@ -384,7 +384,7 @@ func TestPhraseIdentityAcrossRuns(t *testing.T) {
 			}
 			want := []string{"recognized", "translated"}
 			if send {
-				want = append(want, "page", "page", "sent")
+				want = append(want, "page", "sent")
 			}
 			for id, kinds := range phrases {
 				if !reflect.DeepEqual(kinds, want) {
@@ -527,13 +527,11 @@ func TestSentWaitsForSuccessfulReturn(t *testing.T) {
 				var returned atomic.Bool
 				var completed atomic.Int32
 				var pageCount atomic.Int32
-				want := errors.New("send failed after one page")
-				sends := 0
+				want := errors.New("send failed")
 				s.Send = func(context.Context, string) error {
-					sends++
 					returned.Store(false)
 					defer returned.Store(true)
-					if fail && sends == 2 {
+					if fail {
 						return want
 					}
 					return nil
@@ -554,10 +552,10 @@ func TestSentWaitsForSuccessfulReturn(t *testing.T) {
 				}
 				err := Run(t.Context(), s)
 				if fail {
-					if !errors.Is(err, want) || completed.Load() != 0 || pageCount.Load() != 1 {
+					if !errors.Is(err, want) || completed.Load() != 0 || pageCount.Load() != 0 {
 						t.Fatal(err, completed.Load(), pageCount.Load())
 					}
-				} else if err != nil || completed.Load() != 3 || pageCount.Load() != 6 {
+				} else if err != nil || completed.Load() != 3 || pageCount.Load() != 3 {
 					t.Fatal(err, completed.Load(), pageCount.Load())
 				}
 			})

@@ -58,39 +58,23 @@ func (s *recordingSocket) recorded() ([]recordedWrite, int) {
 	return slices.Clone(s.writes), s.closed
 }
 
-func TestQueueSpacing(t *testing.T) {
-	for _, delay := range []time.Duration{0, 2 * time.Second} {
-		t.Run(delay.String(), func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				socket := &recordingSocket{delay: delay}
-				q := NewQueue(socket)
-				defer q.Close()
-				for _, page := range []string{"first", "second", "third"} {
-					if err := q.Send(t.Context(), page); err != nil {
-						t.Fatal(err)
-					}
-				}
-				writes, _ := socket.recorded()
-				if len(writes) != 3 {
-					t.Fatal(writes)
-				}
-				for i := 1; i < len(writes); i++ {
-					if gap := writes[i].at.Sub(writes[i-1].at); gap != delay+1500*time.Millisecond {
-						t.Fatalf("write gap = %s, want %s", gap, delay+1500*time.Millisecond)
-					}
-				}
-				time.Sleep(5 * time.Second)
-				start := time.Now()
-				if err := q.Send(t.Context(), "after idle"); err != nil {
+func TestQueueBurst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := NewQueue(&recordingSocket{})
+		defer q.Close()
+		for range 2 {
+			start := time.Now()
+			for i := range 7 {
+				if err := q.Send(t.Context(), "text"); err != nil {
 					t.Fatal(err)
 				}
-				writes, _ = socket.recorded()
-				if got := writes[3].at.Sub(start); got != delay {
-					t.Fatalf("idle send took %s, want %s", got, delay)
+				if got := time.Since(start); got != time.Duration(max(0, i-4))*time.Second {
+					t.Fatal(i, got)
 				}
-			})
-		})
-	}
+			}
+			time.Sleep(5 * time.Second)
+		}
+	})
 }
 
 func TestQueueConcurrentPages(t *testing.T) {
@@ -112,7 +96,7 @@ func TestQueueConcurrentPages(t *testing.T) {
 		writes, _ := socket.recorded()
 		var pages []string
 		for i, w := range writes {
-			if got, want := w.at.Sub(start), 2*time.Second+time.Duration(i)*3500*time.Millisecond; got != want {
+			if got, want := w.at.Sub(start), 2*time.Second+time.Duration(i)*2*time.Second; got != want {
 				t.Fatalf("write %d at %s, want %s", i, got, want)
 			}
 			pages = append(pages, decodePacket(t, w.packet))
@@ -129,8 +113,10 @@ func TestQueueCancellation(t *testing.T) {
 		socket := &recordingSocket{}
 		q := NewQueue(socket)
 		defer q.Close()
-		if err := q.Send(t.Context(), "first"); err != nil {
-			t.Fatal(err)
+		for range 5 {
+			if err := q.Send(t.Context(), "first"); err != nil {
+				t.Fatal(err)
+			}
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan error, 1)
@@ -144,7 +130,7 @@ func TestQueueCancellation(t *testing.T) {
 		if err := <-other; !errors.Is(err, context.Canceled) {
 			t.Fatalf("queued cancellation = %v", err)
 		}
-		time.Sleep(time.Second)
+		time.Sleep(time.Second / 2)
 		cancel()
 		if err := <-done; !errors.Is(err, context.Canceled) {
 			t.Fatalf("spacing wait cancellation = %v", err)
@@ -152,14 +138,14 @@ func TestQueueCancellation(t *testing.T) {
 		if err := q.Send(ctx, "already canceled"); !errors.Is(err, context.Canceled) {
 			t.Fatal(err)
 		}
-		if writes, _ := socket.recorded(); len(writes) != 1 {
+		if writes, _ := socket.recorded(); len(writes) != 5 {
 			t.Fatalf("sent %d pages after cancellation", len(writes))
 		}
 		if err := q.Send(t.Context(), "new"); err != nil {
 			t.Fatal(err)
 		}
 		writes, _ := socket.recorded()
-		if gap := writes[1].at.Sub(writes[0].at); gap != 1500*time.Millisecond {
+		if gap := writes[5].at.Sub(writes[0].at); gap != time.Second {
 			t.Fatalf("cancellation reset the rate limit: %s", gap)
 		}
 	})
@@ -169,8 +155,10 @@ func TestQueueClose(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		socket := &recordingSocket{}
 		q := NewQueue(socket)
-		if err := q.Send(t.Context(), "first"); err != nil {
-			t.Fatal(err)
+		for range 5 {
+			if err := q.Send(t.Context(), "first"); err != nil {
+				t.Fatal(err)
+			}
 		}
 		done := make(chan error, 2)
 		for range 2 {
@@ -190,7 +178,7 @@ func TestQueueClose(t *testing.T) {
 		if err := q.Send(t.Context(), "later"); !errors.Is(err, net.ErrClosed) {
 			t.Fatalf("Send after Close = %v", err)
 		}
-		if writes, closed := socket.recorded(); len(writes) != 1 || closed != 1 {
+		if writes, closed := socket.recorded(); len(writes) != 5 || closed != 1 {
 			t.Fatalf("writes = %d, closes = %d", len(writes), closed)
 		}
 	})
@@ -238,7 +226,7 @@ func TestQueueWriteErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 			writes, _ := socket.recorded()
-			if gap := writes[2].at.Sub(writes[1].at); gap != 1500*time.Millisecond {
+			if gap := writes[2].at.Sub(writes[1].at); gap != 0 {
 				t.Fatalf("failed write reset the rate limit: %s", gap)
 			}
 		})
@@ -331,18 +319,18 @@ func TestPartialDeadlines(t *testing.T) {
 			}
 			socket.delay, socket.err = 0, nil
 			time.Sleep(10 * time.Millisecond)
-			due := max(2*time.Second, delay+1500*time.Millisecond)
+			due := 2 * time.Second
 			if retry, err := q.TryPartial(ctx, "early"); err != nil || retry.Sub(start) != due {
 				t.Fatal(retry.Sub(start), err)
 			}
 			if err := q.Send(ctx, "final"); err != nil {
 				t.Fatal(err)
 			}
-			if got := time.Since(start); got != delay+1500*time.Millisecond {
+			if got := time.Since(start); got != delay+10*time.Millisecond {
 				t.Fatal(got)
 			}
 			retry, err := q.TryPartial(ctx, "early")
-			if err != nil || time.Until(retry) != 1500*time.Millisecond {
+			if err != nil || retry.Sub(start) != due {
 				t.Fatal(retry, err)
 			}
 			time.Sleep(time.Until(retry))

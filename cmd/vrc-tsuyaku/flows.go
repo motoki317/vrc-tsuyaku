@@ -103,7 +103,7 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 	ctx, cancel := context.WithCancel(a.ctx)
 	run := &flowRun{partials: a.flows[name].partials, cancel: cancel, done: make(chan struct{}), status: flowState{State: flowStarting}}
 	run.clearLevel()
-	run.partials.Configure(s.Flows.Partials(name))
+	run.partials.Configure(s.Flows.Streaming(name))
 	a.flows[name] = run
 	a.mu.Unlock()
 	a.emit(name, kindState, string(flowStarting))
@@ -136,6 +136,9 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 			stages.Meter = run.meter
 			stages.Partials = run.partials
 			stages.Priority = &a.priority
+			if name == config.Self {
+				stages.Chatbox = &a.chatbox
+			}
 			a.mu.Lock()
 			run.status = flowState{State: flowRunning}
 			a.mu.Unlock()
@@ -338,6 +341,7 @@ func (a *app) prepareModels(ctx context.Context, name config.Flow, s config.Sett
 			a.queueAddress = s.Chatbox.Address
 		}
 		stages.Send = a.queue.Send
+		stages.WaitForToken = a.queue.Wait
 		stages.TryPartial = a.queue.TryPartial
 	}
 	stages.Source = a.source(name, s.Flows.Self.Microphone)

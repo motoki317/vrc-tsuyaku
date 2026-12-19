@@ -59,7 +59,7 @@ afterEach(() => {
 test.each([
   ['setup', '#screen-setup'],
   ['settings', '#sub-models'],
-])('%s language rows offer independent drafts without download controls', async (screen, container) => {
+])('%s language rows offer independent Streaming switches without download controls', async (screen, container) => {
   app.setScreen(screen);
   flush();
   const rows = find(container + ' .plan-rows');
@@ -68,12 +68,13 @@ test.each([
   expect(buttons).toHaveLength(2);
   expect(buttons.every(button => button.matches('.swap'))).toBe(true);
   const switches = [...rows.querySelectorAll('[role=switch]')];
+  expect(switches.map(b => b.textContent.trim())).toEqual(['Streaming', 'Streaming']);
   const checked = () => switches.map(button => button.getAttribute('aria-checked'));
   expect(checked()).toEqual(['false', 'false']);
   switches[1].click();
   await settle();
   expect(checked()).toEqual(['false', 'true']);
-  expect(JSON.parse(request.mock.calls[0][1].body).Flows.World.Partials).toBe(true);
+  expect(JSON.parse(request.mock.calls[0][1].body).Flows.World.Streaming).toBe(true);
 });
 
 test('a manual swap absorbs the pending input and an older answer leaves the next edit showing', async () => {

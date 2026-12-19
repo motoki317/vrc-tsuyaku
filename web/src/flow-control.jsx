@@ -1,3 +1,4 @@
+import { ChatboxCheck } from './chatbox.jsx';
 import { createEffect, createMemo } from 'solid-js';
 import { Icon } from './icon.jsx';
 import { flowIcon, flowKey, formatBytes, percent } from './downloads.js';
@@ -100,6 +101,7 @@ function FlowControl({ app, downloads: d, flow }) {
               <span>{target()}</span>
             </span>
           </button>
+          {flow === 'self' && <ChatboxCheck app={app} />}
         </span>
         <button
           type="button"

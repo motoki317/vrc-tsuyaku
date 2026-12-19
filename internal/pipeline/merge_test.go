@@ -190,12 +190,12 @@ func TestWithoutSendReadingTimeStartsAtDisplay(t *testing.T) {
 		d := display{emit: log.emit}
 		reading := chatbox.ReadingTime{Base: 2 * time.Second, Factor: 3}
 		first := chatbox.Message{Original: "こんにちは", SourceLang: "ja"}
-		if err := d.show(t.Context(), 1, "{{.Original}}", reading, first, time.Now().Add(-time.Hour)); err != nil {
+		if err := d.show(t.Context(), 1, "{{.Original}}", reading, first); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(4 * time.Second)
 		next := chatbox.Message{Original: "猫", SourceLang: "ja"}
-		if err := d.show(t.Context(), 2, "{{.Original}}", reading, next, time.Now()); err != nil {
+		if err := d.show(t.Context(), 2, "{{.Original}}", reading, next); err != nil {
 			t.Fatal(err)
 		}
 		if got := log.ofKind("merged"); len(got) != 1 || got[0].Into != 1 || got[0].Original != "こんにちは 猫" || got[0].at != 4*time.Second {
@@ -212,7 +212,7 @@ func TestWithoutSendEmptyRenderKeepsReadingTime(t *testing.T) {
 			if i > 0 {
 				time.Sleep(1500 * time.Millisecond)
 			}
-			if err := d.show(t.Context(), uint64(i+1), "{{.Original}}", defaultReadingTime, chatbox.Message{Original: text}, time.Now()); err != nil {
+			if err := d.show(t.Context(), uint64(i+1), "{{.Original}}", defaultReadingTime, chatbox.Message{Original: text}); err != nil {
 				t.Fatal(err)
 			}
 		}

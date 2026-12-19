@@ -12,8 +12,8 @@ const input = (id, value, type = 'input') => {
   q(id).dispatchEvent(new Event(type, { bubbles: true }));
   flush();
 };
-const sample = (pages = ['Hello'], seconds = [3.706]) => ({
-  pages,
+const sample = (text = 'Hello', seconds = 3.706) => ({
+  text,
   seconds,
   reading: { characters: 5, secondsPerCharacter: 0.17 },
 });
@@ -85,7 +85,7 @@ test('reading sliders coalesce drags and preserve ranges and between-step values
     input(id, value);
   expect(previews).toHaveLength(1);
   expect(writes).toHaveLength(0);
-  previews[0].resolve(response(sample(['first'])));
+  previews[0].resolve(response(sample('first')));
   await settle();
   expect(previews).toHaveLength(2);
   expect(q('preview').textContent).toBe('first');
@@ -132,7 +132,7 @@ test('successful previews preserve the bars and localize the formula', async () 
     0,
   );
   flush();
-  previews[0].resolve(response(sample(['old'])));
+  previews[0].resolve(response(sample('old')));
   await settle();
   expect(previews[1].body.original).toBe('こんにちは');
   previews[1].resolve(response(sample()));
@@ -179,19 +179,12 @@ test('successful previews preserve the bars and localize the formula', async () 
   input('reading-factor', 3);
   previews
     .at(-1)
-    .resolve(
-      response({ pages: ['a', 'b'], seconds: [16.4, 3.6], reading: { characters: 160, secondsPerCharacter: 0.05 } }),
-    );
+    .resolve(response({ text: '…b', seconds: 22, reading: { characters: 160, secondsPerCharacter: 0.05 } }));
   await settle();
-  expect(q('preview').firstElementChild.textContent).toBe('1/2 · 16.4秒a');
+  expect(q('preview').firstElementChild.textContent).toBe('…b');
   expect(q('preview').querySelector('.page-timer')).toBe(bar);
-  expect(q('preview').lastElementChild.textContent).toBe('2/2 · 3.6秒b');
-  expect([...q('preview').querySelectorAll('.page-timer')].map(el => el.style.animationDuration)).toEqual([
-    '16.4s',
-    '3.6s',
-  ]);
-  expect(q('reading-example').textContent).toBe('2秒 + 160文字 × 0.05秒/文字 × 2.5');
-  previews.at(-1).resolve(response(sample([], [])));
+  expect(q('reading-example').textContent).toBe('22秒 = 2秒 + 160文字 × 0.05秒/文字 × 2.5');
+  previews.at(-1).resolve(response(sample('')));
   await settle();
   expect(q('reading-example').hidden).toBe(true);
   expect(q('preview').childElementCount).toBe(0);
@@ -220,7 +213,7 @@ test('a template error stays visible through a slider edit and undo during a pre
   const valid = previews.at(-1);
   input('template', '{{');
   expectInvalid();
-  valid.resolve(response(sample(['valid preview'])));
+  valid.resolve(response(sample('valid preview')));
   await settle();
   expect(q('preview').textContent).toBe('valid preview');
   expectInvalid();
@@ -349,4 +342,18 @@ test.each(['address', 'template'])('navigation retries a refused %s without refo
   await settle();
   expect(writes).toHaveLength(2);
   expect(writes[1].body).toEqual(writes[0].body);
+});
+
+test('the heading check changes delivery without saving settings', async () => {
+  const box = document.querySelector('[aria-labelledby="chatbox-heading"]');
+  expect(box.checked).toBe(true);
+  const request = vi.fn(() => response({ ...state, chatbox: false }));
+  vi.stubGlobal('fetch', request);
+  box.click();
+  await settle();
+  expect(request).toHaveBeenCalledWith('/api/chatbox/off', expect.objectContaining({ method: 'POST' }));
+  expect(box.checked).toBe(false);
+  app.apply(state);
+  flush();
+  expect(box.checked).toBe(true);
 });

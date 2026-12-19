@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net"
 	"slices"
 	"strings"
 	"testing"
@@ -46,6 +47,7 @@ func liveStages(b *fakeChatbox) Stages {
 	s.Partials.Configure(true)
 	q := chatbox.NewQueue(b)
 	s.Send, s.TryPartial = q.Send, q.TryPartial
+	s.WaitForToken = q.Wait
 	return s
 }
 
@@ -93,11 +95,7 @@ func TestChatboxBackToBack(t *testing.T) {
 			if err := Run(t.Context(), s); err != nil {
 				t.Fatal(err)
 			}
-			last := int64(13560)
-			if join {
-				last = 9912
-			}
-			if !slices.Equal(b.times, []int64{2060, 4060, 5560, last}) || !bytes.Contains(b.packets[0], []byte("A draft\x00")) || !bytes.Contains(b.packets[1], []byte("pair\x00")) {
+			if !slices.Equal(b.times, []int64{2060, 4060, 5400, 6572, 8572, 9912}) || !bytes.Contains(b.packets[0], []byte("A draft\x00")) || !bytes.Contains(b.packets[1], []byte("pair\x00")) {
 				t.Fatalf("writes at %v: %q", b.times, b.packets)
 			}
 			if len(log.ofKind("sent")) != 2 || len(log.ofKind("page")) != 2 || (len(log.ofKind("merged")) == 1) != join {
@@ -186,7 +184,7 @@ func TestChatboxLatestAfterBacklog(t *testing.T) {
 		if err := Run(t.Context(), s); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(b.times, []int64{0, 2000, 3500, 5500}) || !bytes.Contains(b.packets[3], []byte("latest")) || len(log.ofKind("skipped")) != 1 || len(log.ofKind("sent")) != 2 {
+		if !slices.Equal(b.times, []int64{0, 0, 0, 2100}) || !bytes.Contains(b.packets[3], []byte("latest")) || len(log.ofKind("skipped")) != 1 || len(log.ofKind("sent")) != 2 {
 			t.Fatalf("writes at %v: %q, events %v", b.times, b.packets, log.entries)
 		}
 	})
@@ -228,7 +226,9 @@ func TestChatboxReservationAcrossTranslationHandoff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		b := &fakeChatbox{start: time.Now()}
 		s := liveStages(b)
-		s.Settings = func() PhraseSettings { return PhraseSettings{Template: chatbox.DefaultTemplate} }
+		s.Settings = func() PhraseSettings {
+			return PhraseSettings{Template: chatbox.DefaultTemplate, ReadingTime: defaultReadingTime}
+		}
 		translated, release := make(chan struct{}), make(chan struct{})
 		s.Emit = func(e Event) {
 			if e.Kind == KindTranslated {
@@ -261,7 +261,7 @@ func TestChatboxReservationAcrossTranslationHandoff(t *testing.T) {
 		if err := Run(t.Context(), s); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(b.times, []int64{0, 1500}) || !bytes.Contains(b.packets[0], []byte("first")) || !bytes.Contains(b.packets[1], []byte("draft")) {
+		if !slices.Equal(b.times, []int64{0, 0}) || !bytes.Contains(b.packets[0], []byte("first")) || !bytes.Contains(b.packets[1], []byte("first draft")) {
 			t.Fatal(b.times, b.packets)
 		}
 	})
@@ -273,14 +273,14 @@ func TestChatboxDraftTemplates(t *testing.T) {
 		pages        []string
 		times        []int64
 	}{
-		{"coded", chatbox.DefaultTemplate, []string{"[ja] text", "[ja] text\n[en] translated text", "[ja] text\n[en] translated text"}, []int64{0, 2000, 3500}},
-		{"plain", "{{.Original}}\n{{.Translation}}", []string{"text", "text\ntranslated text", "text\ntranslated text"}, []int64{0, 2000, 3500}},
+		{"coded", chatbox.DefaultTemplate, []string{"[ja] text", "[ja] text\n[en] translated text", "[ja] text\n[en] translated text"}, []int64{0, 2000, 2100}},
+		{"plain", "{{.Original}}\n{{.Translation}}", []string{"text", "text\ntranslated text", "text\ntranslated text"}, []int64{0, 2000, 2100}},
 		{"original", "{{.Original}}", []string{"text", "text"}, []int64{0, 2100}},
 		{"translation", "{{.Translation}}", []string{"translated text", "translated text"}, []int64{100, 2100}},
 		{"custom", "{{.Original}}:{{.Translation}}", []string{"text:translated text", "text:translated text"}, []int64{100, 2100}},
 		{"empty", " ", nil, nil},
 		{"invalid", "{{index .Translation 99}}", nil, nil},
-		{"overlong", strings.Repeat("x", 145), []string{strings.Repeat("x", 144), "x"}, []int64{2100, 3600}},
+		{"overlong", strings.Repeat("x", 145), []string{"…" + strings.Repeat("x", 143), "…" + strings.Repeat("x", 143)}, []int64{100, 2100}},
 		{"world", chatbox.DefaultTemplate, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -353,5 +353,156 @@ func TestChatboxRepeatsTranslationOnlyInNewPhrase(t *testing.T) {
 			t.Fatal(b.times, b.packets)
 		}
 		b.checkPages(t, []string{"same", "same"})
+	})
+}
+
+func TestLongPhraseUDP(t *testing.T) {
+	listener, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	q, err := chatbox.New(listener.LocalAddr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	s := fakeStages()
+	s.Source = fakeSource(1, nil)
+	s.Send = q.Send
+	s.Recognize = func(context.Context, []float32, PhraseSettings) (string, error) {
+		return strings.Repeat("猫", 51) + "。", nil
+	}
+	translation := strings.Repeat("a", 128)
+	s.Translate = func(context.Context, string, PhraseSettings) (string, error) { return translation, nil }
+	var log eventLog
+	s.Emit = log.emit
+	if err := Run(t.Context(), s); err != nil {
+		t.Fatal(err)
+	}
+	if err := listener.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var packet [1024]byte
+	n, _, err := listener.ReadFrom(packet[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "[en] " + translation
+	b := fakeChatbox{packets: [][]byte{packet[:n]}}
+	b.checkPages(t, []string{want})
+	if pages := log.ofKind("page"); len(pages) != 1 || pages[0].Text != want {
+		t.Fatal(pages)
+	}
+}
+
+func TestChatboxFoldWhileWaiting(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := &fakeChatbox{start: time.Now()}
+		q := chatbox.NewQueue(b)
+		defer q.Close()
+		for range 5 {
+			if err := q.Send(t.Context(), "burst"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s := timedStages([]string{"a", "b", "c"}, 300*time.Millisecond)
+		s.Send = q.Send
+		s.WaitForToken = q.Wait
+		var log eventLog
+		s.Emit = log.emit
+		if err := Run(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(b.times, []int64{0, 0, 0, 0, 0, 1000}) || !bytes.Contains(b.packets[5], []byte("translated a translated b translated c")) || len(log.ofKind("sent")) != 3 || len(log.ofKind("page")) != 1 {
+			t.Fatal(b.times, log.entries)
+		}
+	})
+}
+
+func TestChatboxSession(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := &fakeChatbox{start: time.Now()}
+		s := liveStages(b)
+		s.Chatbox = new(Chatbox)
+		var log eventLog
+		s.Emit = log.emit
+		s.Source = sourceFunc(func(_ context.Context, consume func([]float32) error) error {
+			for i := range 4 {
+				if i == 1 {
+					s.Chatbox.Set(false)
+				}
+				if err := consume(phraseAudio(63*vad.WindowSamples, 0)); err != nil {
+					return err
+				}
+				synctest.Wait()
+				if i == 2 {
+					s.Chatbox.Set(true)
+				}
+				if err := consume(phraseAudio(0, 16*vad.WindowSamples)); err != nil {
+					return err
+				}
+				synctest.Wait()
+				time.Sleep(time.Second)
+			}
+			return nil
+		})
+		if err := Run(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
+		if len(log.ofKind("translated")) != 4 || len(log.ofKind("unsent")) != 2 || len(log.ofKind("sent")) != 2 || len(log.ofKind("merged")) != 0 {
+			t.Fatal(log.entries)
+		}
+		for i, packet := range b.packets {
+			if b.times[i] == 1000 || b.times[i] == 2000 || bytes.Contains(packet, []byte("text text")) {
+				t.Fatalf("unexpected packet %q at %v", packet, b.times)
+			}
+		}
+	})
+}
+
+func TestChatboxOffDuringWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := timedStages([]string{"one", "two"}, 0)
+		s.Chatbox = new(Chatbox)
+		var log eventLog
+		s.Emit = log.emit
+		r := displayRecord{}
+		s.Send = r.send
+		s.WaitForToken = func(context.Context) error { s.Chatbox.Set(false); s.Chatbox.Set(true); return nil }
+		if err := Run(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
+		if len(r.pages) != 0 || len(log.ofKind("unsent")) != 2 {
+			t.Fatal(r.pages, log.entries)
+		}
+	})
+}
+
+func TestChatboxOffWhileSendWaits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := &fakeChatbox{start: time.Now()}
+		q := chatbox.NewQueue(b)
+		defer q.Close()
+		for range 5 {
+			if err := q.Send(t.Context(), "burst"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s := timedStages([]string{"private"}, 0)
+		s.Chatbox = new(Chatbox)
+		s.Send = q.Send
+		var log eventLog
+		s.Emit = log.emit
+		done := make(chan error, 1)
+		go func() { done <- Run(t.Context(), s) }()
+		synctest.Wait()
+		s.Chatbox.Set(false)
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if len(b.packets) != 5 || len(log.ofKind("unsent")) != 1 || time.Since(b.start) != 0 {
+			t.Fatal(b.times, log.entries)
+		}
 	})
 }

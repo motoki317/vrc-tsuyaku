@@ -399,3 +399,16 @@ test('a dropped stream and a replay gap clear drafts without losing the event cu
   second.send('{"kind":"exit"}\n');
   await listening;
 });
+
+test('an unsent translation has no delivery indicator', () => {
+  const stop = renderLog();
+  emit('translated', 1, { original: 'a', text: 'A' });
+  flush();
+  expect(log.rows[0].status).toBe('sending');
+  emit('unsent', 1);
+  log.closePending();
+  flush();
+  expect(document.querySelector('.delivery').hidden).toBe(true);
+  expect(log.rows[0].translation).toBe('A');
+  stop();
+});

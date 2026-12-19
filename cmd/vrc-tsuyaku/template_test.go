@@ -25,16 +25,16 @@ func TestChatboxPreview(t *testing.T) {
 		base, factor                        float64
 		characters                          int
 		perCharacter                        float64
-		seconds                             []float64
+		seconds                             float64
 	}{
-		{"greeting", chatbox.DefaultTemplate, "こんにちは", "Hello", 2, 2, 5, 0.17, []float64{3.7}},
-		{"weather", "{{.Original}}\n{{.Translation}}", "今日は寒いですね。", "It's cold today.", 2, 2, 9, 0.17, []float64{5.06}},
-		{"hidden original", "{{.Translation}}", strings.Repeat("猫", 25), strings.Repeat("a", 60), 2, 2, 25, 0.17, []float64{10.5}},
-		{"slower translation", "{{.Original}}", "猫", "It's cold today.", 2.5, 1.5, 16, 0.05, []float64{3.7}},
-		{"two pages", "{{.Translation}}", "猫", strings.Repeat("a", 160), 2, 2, 160, 0.05, []float64{16.4, 3.6}},
-		{"short message", "{{.Original}}", "猫", "", 1, 1, 1, 0.17, []float64{1.17}},
-		{"equal times", "{{.Original}}", strings.Repeat("猫", 5), strings.Repeat("a", 17), 10, 8, 5, 0.17, []float64{16.8}},
-		{"empty template", "", "こんにちは", "Hello", 2, 2, 5, 0.17, []float64{}},
+		{"greeting", chatbox.DefaultTemplate, "こんにちは", "Hello", 2, 2, 5, 0.17, 3.7},
+		{"weather", "{{.Original}}\n{{.Translation}}", "今日は寒いですね。", "It's cold today.", 2, 2, 9, 0.17, 5.06},
+		{"hidden original", "{{.Translation}}", strings.Repeat("猫", 25), strings.Repeat("a", 60), 2, 2, 25, 0.17, 10.5},
+		{"slower translation", "{{.Original}}", "猫", "It's cold today.", 2.5, 1.5, 16, 0.05, 3.7},
+		{"fitted", "{{.Translation}}", "猫", strings.Repeat("a", 160), 2, 2, 160, 0.05, 18},
+		{"short message", "{{.Original}}", "猫", "", 1, 1, 1, 0.17, 1.17},
+		{"equal times", "{{.Original}}", strings.Repeat("猫", 5), strings.Repeat("a", 17), 10, 8, 5, 0.17, 16.8},
+		{"empty template", "", "こんにちは", "Hello", 2, 2, 5, 0.17, 3.7},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			body := struct {
@@ -52,19 +52,19 @@ func TestChatboxPreview(t *testing.T) {
 				t.Fatal(w.Code, w.Body.String())
 			}
 			var preview struct {
-				Pages   []string
-				Seconds []float64
+				Text    string
+				Seconds float64
 				Reading map[string]float64
 			}
 			if err := json.Unmarshal(w.Body.Bytes(), &preview); err != nil {
 				t.Fatal(err)
 			}
-			want, err := chatbox.Render(tc.format, body.Message)
-			if err != nil || !reflect.DeepEqual(preview.Pages, want) {
-				t.Fatalf("pages = %q, want %q, err = %v", preview.Pages, want, err)
+			want, _, err := chatbox.Fit(tc.format, body.Message)
+			if err != nil || preview.Text != want {
+				t.Fatalf("text = %q, want %q, err = %v", preview.Text, want, err)
 			}
 			wantReading := map[string]float64{"characters": float64(tc.characters), "secondsPerCharacter": tc.perCharacter}
-			if !reflect.DeepEqual(preview.Seconds, tc.seconds) || !reflect.DeepEqual(preview.Reading, wantReading) {
+			if preview.Seconds != tc.seconds || !reflect.DeepEqual(preview.Reading, wantReading) {
 				t.Fatalf("seconds = %v, reading = %+v, want %v and %v", preview.Seconds, preview.Reading, tc.seconds, wantReading)
 			}
 			if !reflect.DeepEqual(a.settings, before) {
@@ -327,10 +327,54 @@ func TestTemplateEditsAndErrorsKeepFlowRunning(t *testing.T) {
 		}
 		return count == 2
 	})
+	for _, action := range []string{"off", "on"} {
+		if w := request(a, "POST", "/api/chatbox/"+action, ""); w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+	}
 	a.mu.Lock()
 	unchanged := a.flows["self"] == run && run.status.State == "running"
 	a.mu.Unlock()
 	if !unchanged {
 		t.Fatal("template edit or error restarted the flow")
 	}
+}
+
+func TestChatboxSession(t *testing.T) {
+	a := testApp(t)
+	check := func(a *app, want bool) {
+		t.Helper()
+		var state struct {
+			Chatbox *bool `json:"chatbox"`
+		}
+		w := request(a, "GET", "/api/state", "")
+		if err := json.Unmarshal(w.Body.Bytes(), &state); err != nil || state.Chatbox == nil || *state.Chatbox != want {
+			t.Fatalf("chatbox: %v want %v (%v)", state.Chatbox, want, err)
+		}
+	}
+	check(a, true)
+	before, err := config.Save(a.dir, a.settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if w := request(a, "POST", "/api/chatbox/off", ""); w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+	}
+	check(a, false)
+	after, err := config.ReadFile(a.dir)
+	if err != nil || string(before) != string(after) {
+		t.Fatal("changed settings", err)
+	}
+	events, _ := a.events.after(0)
+	if len(events) != 1 || events[0].Kind != "chatbox" {
+		t.Fatal(events)
+	}
+	restarted, err := newApp(t.Context(), a.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.close()
+	check(restarted, true)
 }

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, flush, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, Show, flush, untrack } from 'solid-js';
 import { errorMessage } from './i18n.js';
 import { Saved, savedMark, settledSetting } from './setting.jsx';
 
@@ -127,6 +127,41 @@ function createPreview(app, box, template) {
   return { example, detail: () => (error()?.template === template() ? error().message : null), load };
 }
 
+export function ChatboxCheck({ app, heading }) {
+  const [pending, setPending] = createSignal(false),
+    [error, setError] = createSignal();
+  async function change(e) {
+    const input = e.currentTarget;
+    setPending(true);
+    setError(null);
+    try {
+      await app.update('chatbox/' + (input.checked ? 'on' : 'off'), { method: 'POST' });
+    } catch (err) {
+      setError(err);
+    } finally {
+      input.checked = app.state.chatbox;
+      setPending(false);
+    }
+  }
+  return (
+    <>
+      <label class="chatbox-check">
+        <input
+          type="checkbox"
+          aria-labelledby={heading}
+          disabled={pending()}
+          checked={app.state.chatbox}
+          onChange={change}
+        />
+        {!heading && app.t('label.chatbox')}
+      </label>
+      <span class="error-text" role="alert" hidden={!error()}>
+        {errorMessage(app.t, error())}
+      </span>
+    </>
+  );
+}
+
 export function Chatbox({ app }) {
   const box = () => app.settings().Chatbox;
   const saved = savedMark(app),
@@ -224,10 +259,9 @@ export function Chatbox({ app }) {
       </div>
     );
   }
-  const example = preview.example,
-    pages = () => example()?.pages || [];
+  const example = preview.example;
   const formula = () => {
-    if (!pages().length) return '';
+    if (!example()?.text) return '';
     const { base, factor, reading, seconds: times } = example();
     const text = app.t('value.readingFormula', {
       base: seconds(base),
@@ -237,13 +271,16 @@ export function Chatbox({ app }) {
       rate: seconds(reading.secondsPerCharacter),
       factor: number(factor, 0, 2),
     });
-    return pages().length === 1 ? app.t('value.readingTotal', { total: seconds(times[0]), formula: text }) : text;
+    return app.t('value.readingTotal', { total: seconds(times), formula: text });
   };
   return (
     <>
-      <h2 class="sub-title" tabindex="-1">
-        {app.t('label.chatbox')}
-      </h2>
+      <div class="chatbox-heading">
+        <h2 id="chatbox-heading" class="sub-title" tabindex="-1">
+          {app.t('label.chatbox')}
+        </h2>
+        <ChatboxCheck app={app} heading="chatbox-heading" />
+      </div>
       <Address app={app} field={address} saved={addressSaved} />
       <div class="field-group">
         <div class="label-row">
@@ -326,25 +363,14 @@ export function Chatbox({ app }) {
           {app.t('label.preview')}
         </h3>
         <div id="preview" class="preview">
-          <For each={pages()} keyed={false}>
-            {(page, i) => (
-              <div class="page">
-                <span class="page-count" hidden={pages().length === 1}>
-                  {pages().length > 1
-                    ? app.t('value.page', { n: i + 1, total: pages().length, seconds: seconds(example().seconds[i]) })
-                    : ''}
-                </span>
-                <p>{page()}</p>
-                <span
-                  class="page-timer"
-                  aria-hidden="true"
-                  style={{ 'animation-duration': example().seconds[i] + 's' }}
-                />
-              </div>
-            )}
-          </For>
+          <Show when={example()?.text}>
+            <div class="page">
+              <p>{example()?.text}</p>
+              <span class="page-timer" aria-hidden="true" style={{ 'animation-duration': example().seconds + 's' }} />
+            </div>
+          </Show>
         </div>
-        <p id="reading-example" class="hint" hidden={!pages().length}>
+        <p id="reading-example" class="hint" hidden={!example()?.text}>
           {formula()}
         </p>
       </section>

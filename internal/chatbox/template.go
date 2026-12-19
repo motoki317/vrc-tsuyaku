@@ -1,3 +1,11 @@
+// The default template follows the defaults from VRCT (MIT):
+// SEND_MESSAGE_FORMAT_PARTS.translation_first: False (original before translation)
+// and its top-level separator: "\n".
+// No upstream source code is copied.
+// https://github.com/misyaguziya/VRCT/blob/9427520c0ae39406a17ba0f280b1ad2735395d51/src-python/controller.py
+// https://github.com/misyaguziya/VRCT/blob/9427520c0ae39406a17ba0f280b1ad2735395d51/src-python/config.py
+// See ../../THIRD_PARTY_NOTICES.md.
+
 package chatbox
 
 import (
@@ -10,6 +18,14 @@ import (
 
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
+)
+
+const (
+	originalTemplate    = "{{.Original}}"
+	TranslationTemplate = "{{.Translation}}"
+	PlainTemplate       = originalTemplate + "\n" + TranslationTemplate
+	codedOriginal       = "[{{.SourceLang}}] " + originalTemplate
+	DefaultTemplate     = codedOriginal + "\n[{{.TargetLang}}] " + TranslationTemplate
 )
 
 // ErrTemplate distinguishes a phrase's formatting failure from a failed UDP send.
@@ -35,47 +51,8 @@ func NewReadingTime(baseSeconds, factor float64) ReadingTime {
 	return ReadingTime{Base: time.Duration(baseSeconds * float64(time.Second)), Factor: factor}
 }
 
-func (r ReadingTime) duration(aloud time.Duration) time.Duration {
-	return r.Base + time.Duration(r.Factor*float64(aloud))
-}
-
 func (r ReadingTime) Duration(m Message) time.Duration {
-	return r.duration(SlowerReading(m).duration())
-}
-
-// PageDurations divides the reading time among the rendered pages by rune count.
-// Each page gets the full base time so the viewer has time to notice it.
-func (r ReadingTime) PageDurations(m Message, pages []string) []time.Duration {
-	times := make([]time.Duration, len(pages))
-	if len(pages) == 0 {
-		return times
-	}
-	total := r.Duration(m)
-	if len(pages) == 1 {
-		times[0] = total
-		return times
-	}
-	var runes int
-	for _, page := range pages {
-		runes += utf8.RuneCountInString(page)
-	}
-	remaining := total - r.Base
-	for i, page := range pages {
-		n := utf8.RuneCountInString(page)
-		share := time.Duration(float64(remaining) * (float64(n) / float64(runes)))
-		times[i] = r.Base + share
-		remaining -= share
-		runes -= n
-	}
-	return times
-}
-
-// Six seconds of speech is about 35 Japanese characters.
-const backlogReadAloudTime = 6 * time.Second
-
-// BacklogBound limits how long a waiting page can fall behind its translation.
-func (r ReadingTime) BacklogBound() time.Duration {
-	return r.duration(backlogReadAloudTime)
+	return r.Base + time.Duration(r.Factor*float64(SlowerReading(m).duration()))
 }
 
 type Message struct {
@@ -132,34 +109,26 @@ func parseTemplate(format string) (*template.Template, error) {
 
 // ValidateTemplate executes a sample because parsing alone accepts field typos.
 func ValidateTemplate(format string) error {
-	_, err := Render(format, Message{
+	_, _, err := Fit(format, Message{
 		Original: "original", Translation: "translation",
 		SourceLang: "source", TargetLang: "target",
 	})
 	return err
 }
 
-// Render splits formatted text into pages of at most 144 runes and nine lines.
-// Splits prefer sentence endings, then whitespace, then rune boundaries.
-// Render trims whitespace at page edges. Whitespace-only text renders to no pages.
-// Render returns no pages if the template fails or renders invalid text.
-func Render(format string, message Message) ([]string, error) {
-	t, err := parseTemplate(format)
-	if err != nil {
-		return nil, err
-	}
+func execute(t *template.Template, message Message) (string, error) {
 	var rendered strings.Builder
 	if err := t.Execute(&rendered, message); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrTemplate, err)
+		return "", fmt.Errorf("%w: %w", ErrTemplate, err)
 	}
 	text := rendered.String()
 	if !utf8.ValidString(text) {
-		return nil, fmt.Errorf("%w: text must be valid UTF-8", ErrTemplate)
+		return "", fmt.Errorf("%w: text must be valid UTF-8", ErrTemplate)
 	}
 	if strings.ContainsRune(text, 0) {
-		return nil, fmt.Errorf("%w: text must not contain NUL", ErrTemplate)
+		return "", fmt.Errorf("%w: text must not contain NUL", ErrTemplate)
 	}
-	return pages(text), nil
+	return strings.TrimSpace(text), nil
 }
 
 func RenderPartial(format string, m Message) string {
@@ -173,9 +142,9 @@ func RenderPartial(format string, m Message) string {
 			return ""
 		}
 	}
-	pages, err := Render(format, m)
-	if err != nil || len(pages) != 1 {
+	text, _, err := Fit(format, m)
+	if err != nil {
 		return ""
 	}
-	return pages[0]
+	return text
 }

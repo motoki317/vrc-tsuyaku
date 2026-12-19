@@ -73,7 +73,7 @@ func TestCaptureDropsOldestWaitingPhrases(t *testing.T) {
 					return text, nil
 				}
 				s.Settings = func() PhraseSettings {
-					return PhraseSettings{Template: "{{.Original}}", SourceLang: "ja", TargetLang: "en"}
+					return PhraseSettings{ReadingTime: defaultReadingTime, Template: "{{.Original}}", SourceLang: "ja", TargetLang: "en"}
 				}
 				if mode.send {
 					s.Send = func(context.Context, string) error { return nil }
