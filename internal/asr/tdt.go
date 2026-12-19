@@ -21,7 +21,7 @@ const tdtMaxSymbolsPerFrame = 10
 // Models can emit low-confidence text for noise. Spoken fillers still count as
 // speech, so apply the confidence cutoff without inspecting the transcript.
 //
-// The cutoff sweep ran int8 Haas on Japanese audio and int8 Parakeet v2 and v3
+// The original sweep ran the previous Japanese model and int8 Parakeet v2 and v3
 // on English audio, all on CPU. It used the pipeline's amplifyPhrase gain.
 // Speech sets were audiobook clips cut at pauses, 60 synthetic chat sentences,
 // and synthetic sentences with avatar names (120 Japanese, 60 English). The

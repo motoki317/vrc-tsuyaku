@@ -10,7 +10,7 @@ import (
 
 // The HTTP API exposes these IDs for selecting downloadable artifacts.
 const (
-	Haas          = "haas-ja-v1.0-int8"
+	Haas          = "haas-ja-v1.5-int8"
 	Parakeet      = "parakeet-tdt-0.6b-v2-int8"
 	ParakeetV3    = "parakeet-tdt-0.6b-v3-int8"
 	Silero        = "silero-vad-v6.2.3"
@@ -20,6 +20,9 @@ const (
 	ONNXRuntime   = "onnxruntime-1.31.1-cpu"
 	plamoRevision = "4f672106b847200bfdc0f6af6c321cd94eba1aed"
 )
+
+// RetiredHaas is the previous installation directory, not a downloadable ID.
+const RetiredHaas = "haas-ja-v1.0-int8"
 
 // PLaMoAcceptanceKey names the license text so models can share saved consent.
 const PLaMoAcceptanceKey = "plamo-community-license@2026-11-09"
@@ -62,8 +65,7 @@ type Artifact struct {
 
 type entry struct {
 	Artifact
-	platforms        map[string]platform
-	referenceEncoder string
+	platforms map[string]platform
 }
 
 type platform struct {

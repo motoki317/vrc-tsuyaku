@@ -17,3 +17,5 @@ golang.org/x/mod v0.44.0/go.mod h1:xvLutBHi5/CniiRvjdOQFmiqkA+6W75eqB/YrRpUnVo=
 golang.org/x/sys v0.0.0-20190916202348-b4ddaad3f8a3/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
 golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
 golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
+gonum.org/v1/gonum v0.18.0 h1:orTSdp4P6z1ytfyfx7SDyaIyDYudkH/xe2RwhbFa1I4=
+gonum.org/v1/gonum v0.18.0/go.mod h1:WnP++6C07QZ1rOJvMA15uOyV08LHMq8u+PsVCYtaX2I=

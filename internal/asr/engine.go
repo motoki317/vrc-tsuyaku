@@ -114,16 +114,14 @@ func (e *Engine) Close() {
 	releaseNativeMemory()
 }
 
-// LoadHaas loads four sessions and a vocabulary from five file paths.
+// LoadHaas loads the offline Japanese recognizer.
 // It converts paths to absolute paths and uses them as the cache key.
 // Reusing the same cache key returns the cached model.
 // Release the returned reference after its last inference call. The release
 // function is idempotent. The last release unloads the model.
-// Loading both values of catalog.HaasBundle's int8Encoder argument loads the
-// features, decoder and joint sessions twice, once for each encoder.
 func (e *Engine) LoadHaas(files catalog.HaasFiles) (*Haas, func(), error) {
 	var err error
-	for _, path := range []*string{&files.Features, &files.Encoder, &files.Decoder, &files.Joint, &files.Vocabulary} {
+	for _, path := range []*string{&files.Window, &files.Filterbank, &files.Encoder, &files.Decoder, &files.Joint, &files.Vocabulary} {
 		if *path == "" {
 			return nil, nil, fmt.Errorf("Haas model path is empty")
 		}

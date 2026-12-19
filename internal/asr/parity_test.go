@@ -81,9 +81,9 @@ func readTestWAV(t *testing.T, dir, id string) []float32 {
 	return audio
 }
 
-func loadTestHaas(t *testing.T, e *Engine, bundle string, int8Encoder bool) *Haas {
+func loadTestHaas(t *testing.T, e *Engine, bundle string) *Haas {
 	t.Helper()
-	h, release, err := e.LoadHaas(catalog.HaasBundle(bundle, int8Encoder))
+	h, release, err := e.LoadHaas(catalog.HaasBundle(bundle))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,40 +91,11 @@ func loadTestHaas(t *testing.T, e *Engine, bundle string, int8Encoder bool) *Haa
 	return h
 }
 
-// TestHaasCPUParity compares Go transcripts with the Python reference for both encoder precisions.
-//
-//   - VRC_TSUYAKU_TEST_ORT_LIB names the pinned ONNX Runtime CPU shared library for the test OS.
-//   - VRC_TSUYAKU_TEST_HAAS_BUNDLE names the Haas bundle with both fp32 and int8 encoders.
-//   - VRC_TSUYAKU_TEST_HAAS_WAV_DIR contains <id>.wav clips in canonical 44-byte-header, 16 kHz mono PCM16 format.
-//   - VRC_TSUYAKU_TEST_HAAS_REF_FP32 and VRC_TSUYAKU_TEST_HAAS_REF_INT8 name nonempty JSONL files for the two encoders.
-//     Each row has a unique filename stem id, expected transcript hyp and nonempty human transcript ref.
-//
-// Use the Linux library path printed by just ort on Linux. Copy the whole
-// Windows runtime directory to Windows for native tests.
-//
-// From tools/haas-export/, run these commands with one or more JSONL manifests.
-// Each manifest row supplies the clip id and nonempty human transcript in text.
-//
-//	uv run --locked python write_reference.py --bundle "$VRC_TSUYAKU_TEST_HAAS_BUNDLE" \
-//	  --encoder encoder.onnx --wav-dir "$VRC_TSUYAKU_TEST_HAAS_WAV_DIR" \
-//	  --output "$VRC_TSUYAKU_TEST_HAAS_REF_FP32" manifest.jsonl
-//	uv run --locked python write_reference.py --bundle "$VRC_TSUYAKU_TEST_HAAS_BUNDLE" \
-//	  --encoder encoder.int8.onnx --wav-dir "$VRC_TSUYAKU_TEST_HAAS_WAV_DIR" \
-//	  --output "$VRC_TSUYAKU_TEST_HAAS_REF_INT8" manifest.jsonl
-//
-// Share the fp32 reference across OSes. Generate the int8 reference on the test
-// OS because feature outputs differ enough to change int8 transcripts in both
-// implementations. On Windows, use native Windows Python and Windows paths.
-// Run the Go checks from the repository root.
-//
-//	nix develop -c go test ./internal/asr -run 'TestHaas(CPUParity|Lifecycle)$' -v -count=1 -timeout=45m
-//
-// Cross-compile the Windows binary, then run the second command in Windows
-// Command Prompt with Windows paths in the variables. For WSL interop, list the
-// variable names in WSLENV without /p so the paths stay unchanged.
-//
-//	nix develop -c env GOOS=windows go test -c -o asr.test.exe ./internal/asr
-//	asr.test.exe -test.run "TestHaas(CPUParity|Lifecycle)$" -test.v -test.timeout=45m
+// TestHaasCPUParity compares canonical mono PCM16 WAVs against Haas-ASR b4c7a4f,
+// ONNX decoder, intended mode, with padAudio applied before MelFrontend.
+// For exact int8 parity use float64 FFT, log and normalization, with float32
+// power and sequential filter sums. NumPy defaults can change quantized logits.
+// JSONL rows: id (WAV stem), ref (human text), hyp (Python text), optional tokens.
 func TestHaasCPUParity(t *testing.T) {
 	lib := requireEnv(t, "VRC_TSUYAKU_TEST_ORT_LIB")
 	bundle := requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_BUNDLE")
@@ -134,42 +105,32 @@ func TestHaasCPUParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer e.Close()
-	for _, variant := range []struct {
-		name, env string
-		int8      bool
-	}{
-		{"fp32", "VRC_TSUYAKU_TEST_HAAS_REF_FP32", false},
-		{"int8", "VRC_TSUYAKU_TEST_HAAS_REF_INT8", true},
-	} {
-		t.Run(variant.name, func(t *testing.T) {
-			refs, err := readReferences(requireEnv(t, variant.env))
-			if err != nil {
-				t.Fatal(err)
-			}
-			h := loadTestHaas(t, e, bundle, variant.int8)
-			var errors, characters int
-			for i, ref := range refs {
-				audio := readTestWAV(t, wavDir, ref.ID)
-				tokens, _, err := h.tokens(t.Context(), audio, nil)
-				if err != nil {
-					t.Fatalf("%s: %v", ref.ID, err)
-				}
-				text, err := h.vocab.decode(tokens)
-				if ref.Tokens != nil && !slices.Equal(tokens, ref.Tokens) {
-					t.Fatalf("%s: tokens %v, want %v", ref.ID, tokens, ref.Tokens)
-				}
-				if err != nil || text != ref.Hyp {
-					t.Fatalf("%s: got %q, want %q, tokens %v, error %v", ref.ID, text, ref.Hyp, tokens, err)
-				}
-				errors += characterErrors(ref.Ref, text)
-				characters += len([]rune(ref.Ref))
-				if (i+1)%50 == 0 {
-					t.Logf("%d/%d identical", i+1, len(refs))
-				}
-			}
-			t.Logf("%s: %d/%d identical, strict CER %.4f%% (%d/%d)", variant.name, len(refs), len(refs), 100*float64(errors)/float64(characters), errors, characters)
-		})
+	refs, err := readReferences(requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_REF_INT8"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	h := loadTestHaas(t, e, bundle)
+	var errors, characters int
+	for i, ref := range refs {
+		audio := readTestWAV(t, wavDir, ref.ID)
+		tokens, _, err := h.tokens(t.Context(), audio, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", ref.ID, err)
+		}
+		text, err := h.vocab.decode(tokens)
+		if ref.Tokens != nil && !slices.Equal(tokens, ref.Tokens) {
+			t.Fatalf("%s: tokens %v, want %v", ref.ID, tokens, ref.Tokens)
+		}
+		if err != nil || text != ref.Hyp {
+			t.Fatalf("%s: got %q, want %q, tokens %v, error %v", ref.ID, text, ref.Hyp, tokens, err)
+		}
+		errors += characterErrors(ref.Ref, text)
+		characters += len([]rune(ref.Ref))
+		if (i+1)%50 == 0 {
+			t.Logf("%d/%d identical", i+1, len(refs))
+		}
+	}
+	t.Logf("%d/%d identical, strict CER %.4f%% (%d/%d)", len(refs), len(refs), 100*float64(errors)/float64(characters), errors, characters)
 }
 
 // characterErrors computes rune edit distance without text normalization.

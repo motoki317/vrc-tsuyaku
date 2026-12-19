@@ -2,16 +2,15 @@
 // split across both sides with any extra sample on the right (Apache-2.0):
 // https://github.com/NVIDIA/NeMo, TranscriptionTensorDataset._pad_audio in
 // nemo/collections/asr/parts/mixins/transcription.py.
-// Uses the Haas-ASR prediction-state design (Apache-2.0),
-// https://github.com/third-intelligence/Haas-ASR at commit
-// acc614f68769dcbfae9dba96b48439c4a66295af. No upstream source code is copied.
-// The Python reference is tools/haas-export/haas_full_onnx.py.
+// Reimplements Haas-ASR offline ONNX decoding (Apache-2.0),
+// https://github.com/third-intelligence/Haas-ASR/tree/b4c7a4f/ondevice/onnx.
 // See ../../THIRD_PARTY_NOTICES.md.
 
 package asr
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
@@ -27,51 +26,43 @@ const (
 	// Match NeMo's transcribe(), which pads clips shorter than one second with zeros on both sides.
 	haasMinAudioSamples = 16000
 
-	// Match the pinned feature graph's band count and hop to preserve the encoder input and length.
-	haasFeatureBins       = 128
-	haasFeatureHopSamples = 160
+	haasWidth = 640
 
-	// Match the Python parity reference. A different frame multiple can change the transcript.
-	haasFrameMultiple = 16
+	// On 600 FLEURS, ReazonSpeech and SpeechBSD clips, -0.3 dropped two
+	// transcripts. -0.4 kept both and rejected all 11 tone-burst transcripts.
+	haasMinConfidence = -0.4
 )
 
-// At -0.3, Haas rejects 108 of 117 noise transcripts and drops 26 of 48
-// synthesized Japanese fillers. At -0.4, Haas would reject 89 of the noise
-// transcripts and keep three short answers and one garbled-name clip that
-// -0.3 drops. The name clip falls below -0.3 with and without hints.
-//
-// See decodeConfident for the cutoff sweep method.
-const haasMinConfidence = -0.3
-
-// Haas recognizes Japanese with the exported FastConformer encoder, prediction and joint networks.
-// The fp32 encoder needs its adjacent external-data file. The int8 encoder is self-contained.
 type Haas struct {
-	hints                          *hintVocabulary
-	mu                             sync.RWMutex
-	engine                         *Engine
-	vocab                          vocabulary
-	features, encoder, step, joint *ort.Session
+	hints                *hintVocabulary
+	mu                   sync.RWMutex
+	engine               *Engine
+	vocab                vocabulary
+	mel                  *melFrontend
+	encoder, step, joint *ort.Session
 }
 
 func newHaas(engine *Engine, files catalog.HaasFiles) (*Haas, error) {
-	f, err := os.Open(files.Vocabulary)
-	if err != nil {
-		return nil, fmt.Errorf("open vocabulary: %w", err)
-	}
-	vocab, err := readVocabulary(f)
-	f.Close()
+	b, err := os.ReadFile(files.Vocabulary)
 	if err != nil {
 		return nil, err
 	}
-	if len(vocab) != haasBlank+1 || vocab[haasBlank] != "<blk>" {
-		return nil, fmt.Errorf("Haas vocabulary must have %d entries ending with <blk>", haasBlank+1)
+	var vocab vocabulary
+	if err = json.Unmarshal(b, &vocab); err != nil {
+		return nil, err
 	}
-	h := &Haas{engine: engine, vocab: vocab, hints: newHintVocabulary(vocab, false)}
+	if len(vocab) != haasBlank {
+		return nil, fmt.Errorf("Haas vocabulary has %d pieces, want %d", len(vocab), haasBlank)
+	}
+	mel, err := loadMel(files)
+	if err != nil {
+		return nil, err
+	}
+	h := &Haas{mel: mel, engine: engine, vocab: vocab, hints: newHintVocabulary(vocab, false)}
 	for _, spec := range []struct {
 		name, path string
 		session    **ort.Session
 	}{
-		{"features", files.Features, &h.features},
 		{"encoder", files.Encoder, &h.encoder},
 		{"prediction", files.Decoder, &h.step},
 		{"joint", files.Joint, &h.joint},
@@ -88,12 +79,12 @@ func newHaas(engine *Engine, files catalog.HaasFiles) (*Haas, error) {
 func (h *Haas) close() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for _, session := range []*ort.Session{h.features, h.encoder, h.step, h.joint} {
+	for _, session := range []*ort.Session{h.encoder, h.step, h.joint} {
 		if session != nil {
 			session.Close()
 		}
 	}
-	h.features, h.encoder, h.step, h.joint = nil, nil, nil, nil
+	h.encoder, h.step, h.joint = nil, nil, nil
 }
 
 // Transcribe follows the audio, concurrency and cancellation contract of [Recognizer].
@@ -125,7 +116,7 @@ func (h *Haas) tokens(ctx context.Context, audio []float32, words []string) ([]i
 		return nil, 0, err
 	}
 	defer d.close()
-	return greedyTDT(ctx, len(encoded)/1024, tdtConfig{
+	return greedyTDT(ctx, len(encoded)/haasWidth, tdtConfig{
 		blank: haasBlank, durations: []int{0, 1, 2, 3, 4}, maxSymbols: tdtMaxSymbolsPerFrame, hints: h.hints.compile(words),
 	}, d)
 }
@@ -140,77 +131,64 @@ func padAudio(audio []float32) []float32 {
 }
 
 func (h *Haas) encode(ctx context.Context, audio []float32) ([]float32, error) {
-	audio = padAudio(audio)
-	x, err := ort.NewTensor([]int64{1, int64(len(audio))}, audio)
+	mel := h.mel.features(padAudio(audio))
+	input, err := ort.NewTensor([]int64{1, melBands, int64(len(mel) / melBands)}, mel)
 	if err != nil {
 		return nil, err
 	}
-	defer x.Close()
-	features, err := h.features.Run(map[string]*ort.Value{"audio": x})
-	if err != nil {
-		return nil, fmt.Errorf("Haas features: %w", err)
-	}
-	defer closeValues(features)
-	mel, shape, err := tensorData[float32](features, "mel", []int64{1, haasFeatureBins, -1})
+	defer input.Close()
+	speaker, err := ort.NewTensor([]int64{1, 192}, make([]float32, 192))
 	if err != nil {
 		return nil, err
 	}
-	frames := int(shape[2])
-	paddedFrames := (frames + haasFrameMultiple - 1) / haasFrameMultiple * haasFrameMultiple
-	padded := make([]float32, haasFeatureBins*paddedFrames)
-	for band := range haasFeatureBins {
-		copy(padded[band*paddedFrames:], mel[band*frames:(band+1)*frames])
-	}
-	melInput, err := ort.NewTensor([]int64{1, haasFeatureBins, int64(paddedFrames)}, padded)
+	defer speaker.Close()
+	weight, err := ort.NewTensor([]int64{1}, []float32{0})
 	if err != nil {
 		return nil, err
 	}
-	defer melInput.Close()
-	// The feature graph adds one zero frame after the full hops. The encoder length excludes it.
-	length, err := ort.NewTensor([]int64{1}, []int64{int64(len(audio) / haasFeatureHopSamples)})
-	if err != nil {
-		return nil, err
-	}
-	defer length.Close()
+	defer weight.Close()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	encoded, err := h.encoder.Run(map[string]*ort.Value{"audio_signal": melInput, "length": length})
+	out, err := h.encoder.Run(map[string]*ort.Value{"mel": input, "speaker_embedding": speaker, "speaker_weight": weight})
 	if err != nil {
 		return nil, fmt.Errorf("Haas encoder: %w", err)
 	}
-	defer closeValues(encoded)
-	return encoderFrames(encoded)
+	defer closeValues(out)
+	data, shape, err := tensorData[float32](out, "encoded_projected", []int64{1, -1, haasWidth})
+	if err != nil {
+		return nil, err
+	}
+	n, _, err := tensorData[int32](out, "encoded_length", []int64{1})
+	if err != nil {
+		return nil, err
+	}
+	if n[0] < 0 || int64(n[0]) > shape[1] {
+		return nil, fmt.Errorf("invalid Haas encoder length %d", n[0])
+	}
+	return slices.Clone(data[:int(n[0])*haasWidth]), nil
 }
 
 type haasDecoder struct {
 	h       *Haas
 	encoded []float32
 	state   map[string]*ort.Value
+	pending int
 }
 
 func (h *Haas) decoder(encoded []float32) (*haasDecoder, error) {
-	conv, err := ort.NewTensor([]int64{2, 1, 960, 4}, make([]float32, 2*960*4))
+	const size = 48640
+	state, err := ort.NewTensor([]int64{1, size}, make([]float32, size))
 	if err != nil {
 		return nil, err
 	}
-	rec, err := ort.NewTensor([]int64{2, 1, 5, 64, 64}, make([]float32, 2*5*64*64))
-	if err != nil {
-		conv.Close()
-		return nil, err
-	}
-	d := &haasDecoder{h: h, encoded: encoded, state: map[string]*ort.Value{"conv_state_out": conv, "rec_state_out": rec}}
-	if err := d.Accept(haasBlank); err != nil {
-		d.close()
-		return nil, err
-	}
-	return d, nil
+	return &haasDecoder{h: h, encoded: encoded, state: map[string]*ort.Value{"next_decoder_state": state}, pending: haasBlank}, nil
 }
 
 func (d *haasDecoder) close() { closeValues(d.state) }
 
 func (d *haasDecoder) checkpoint() (func() error, error) {
-	state, err := snapshotFloats(d.state, "conv_state_out", "rec_state_out", "dec_out")
+	state, err := snapshotFloats(d.state, "next_decoder_state", "decoder_projected")
 	if err != nil {
 		return nil, err
 	}
@@ -219,40 +197,65 @@ func (d *haasDecoder) checkpoint() (func() error, error) {
 		if err != nil {
 			return err
 		}
-		closeValues(d.state)
+		d.close()
 		d.state = restored
+		d.pending = -1
 		return nil
 	}, nil
 }
 
-func (d *haasDecoder) Accept(token int) error {
-	label, err := ort.NewTensor([]int64{1}, []int64{int64(token)})
-	if err != nil {
-		return err
-	}
-	defer label.Close()
-	next, err := d.h.step.Run(map[string]*ort.Value{
-		"label": label, "conv_state": d.state["conv_state_out"], "rec_state": d.state["rec_state_out"],
-	})
-	if err != nil {
-		return fmt.Errorf("Haas prediction: %w", err)
-	}
-	closeValues(d.state)
-	d.state = next
-	return nil
-}
+// The prediction graph also scores the next frame, which is not known until Scores.
+func (d *haasDecoder) Accept(token int) error { d.pending = token; return nil }
 
 func (d *haasDecoder) Scores(frame int) ([]float32, error) {
-	x, err := ort.NewTensor([]int64{1, 1024}, d.encoded[frame*1024:(frame+1)*1024])
+	x, err := ort.NewTensor([]int64{1, haasWidth}, d.encoded[frame*haasWidth:(frame+1)*haasWidth])
 	if err != nil {
 		return nil, err
 	}
 	defer x.Close()
-	outputs, err := d.h.joint.Run(map[string]*ort.Value{"enc_frame": x, "dec_out": d.state["dec_out"]})
-	if err != nil {
-		return nil, fmt.Errorf("Haas joint: %w", err)
+	if d.pending < 0 {
+		out, err := d.h.joint.Run(map[string]*ort.Value{"encoded_projected": x, "decoder_projected": d.state["decoder_projected"]})
+		if err != nil {
+			return nil, err
+		}
+		defer closeValues(out)
+		return haasScores(out)
 	}
-	defer closeValues(outputs)
-	logits, _, err := tensorData[float32](outputs, "logits", []int64{1, haasBlank + 1 + 5})
-	return slices.Clone(logits), err
+	label, err := ort.NewTensor([]int64{1}, []int32{int32(d.pending)})
+	if err != nil {
+		return nil, err
+	}
+	defer label.Close()
+	const intended = 1
+	mode, err := ort.NewTensor([]int64{1}, []int32{intended})
+	if err != nil {
+		return nil, err
+	}
+	defer mode.Close()
+	out, err := d.h.step.Run(map[string]*ort.Value{"label": label, "decoder_state": d.state["next_decoder_state"], "encoded_projected": x, "mode": mode})
+	if err != nil {
+		return nil, err
+	}
+	d.close()
+	d.state = out
+	d.pending = -1
+	return haasScores(out)
+}
+
+func haasScores(out map[string]*ort.Value) ([]float32, error) {
+	logits, _, err := tensorData[float32](out, "label_logits", []int64{1, haasBlank + 1})
+	if err != nil {
+		return nil, err
+	}
+	dur, _, err := tensorData[int32](out, "duration", []int64{1})
+	if err != nil {
+		return nil, err
+	}
+	// Haas returns the winning duration, not its scores. Preserve the label logits for hints and confidence.
+	var scores [5]float32
+	if dur[0] < 0 || int(dur[0]) >= len(scores) {
+		return nil, fmt.Errorf("invalid Haas duration %d", dur[0])
+	}
+	scores[dur[0]] = 1
+	return append(logits[:len(logits):len(logits)], scores[:]...), nil
 }

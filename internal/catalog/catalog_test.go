@@ -130,15 +130,11 @@ func TestCopiesAndPaths(t *testing.T) {
 		t.Fatal("caller mutated catalog")
 	}
 	dir := "bundle"
-	h := HaasBundle(dir, true)
-	fp := HaasBundle(dir, false)
-	if fp.Encoder == h.Encoder {
-		t.Fatal("fp32 encoder missing")
-	}
+	h := HaasBundle(dir)
 	p := ParakeetBundle(Parakeet, dir)
 	v3 := ParakeetBundle(ParakeetV3, dir)
 	for _, tc := range []struct{ id, role, path string }{
-		{Haas, "features", h.Features}, {Haas, "encoder", h.Encoder}, {Haas, "decoder", h.Decoder}, {Haas, "joint", h.Joint}, {Haas, "vocabulary", h.Vocabulary},
+		{Haas, "window", h.Window}, {Haas, "filterbank", h.Filterbank}, {Haas, "encoder", h.Encoder}, {Haas, "decoder", h.Decoder}, {Haas, "joint", h.Joint}, {Haas, "vocabulary", h.Vocabulary},
 		{Parakeet, "features", p.Features}, {Parakeet, "encoder", p.Encoder}, {Parakeet, "decoder_joint", p.DecoderJoint}, {Parakeet, "vocabulary", p.Vocabulary},
 		{ParakeetV3, "features", v3.Features}, {ParakeetV3, "encoder", v3.Encoder}, {ParakeetV3, "decoder_joint", v3.DecoderJoint}, {ParakeetV3, "vocabulary", v3.Vocabulary},
 		{Silero, "model", SileroModel(dir)}, {PLaMo, "model", PLaMoModel(PLaMo, dir)},

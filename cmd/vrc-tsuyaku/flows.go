@@ -299,7 +299,7 @@ func (a *app) prepareModels(ctx context.Context, name config.Flow, s config.Sett
 	}
 	switch language.Recognizer {
 	case catalog.Haas:
-		recognizer, releaseRecognizer, err = a.engine.LoadHaas(catalog.HaasBundle(a.artifactDir(catalog.Haas), true))
+		recognizer, releaseRecognizer, err = a.engine.LoadHaas(catalog.HaasBundle(a.artifactDir(catalog.Haas)))
 	case catalog.Parakeet, catalog.ParakeetV3:
 		recognizer, releaseRecognizer, err = a.engine.LoadParakeet(catalog.ParakeetBundle(language.Recognizer, a.artifactDir(language.Recognizer)))
 	default:

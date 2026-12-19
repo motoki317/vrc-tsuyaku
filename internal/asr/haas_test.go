@@ -62,25 +62,27 @@ func TestHaasConfidenceCut(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(e.Close)
-	h := loadTestHaas(t, e, bundle, true)
-	checkConfidenceCut(t, h, testTone(9600, 440), haasMinConfidence)
+	h := loadTestHaas(t, e, bundle)
+	audio := testTone(4800, 600, 1200, 1800)
+	clear(audio[1600:3200])
+	checkConfidenceCut(t, h, audio, haasMinConfidence)
 }
 
-// TestHaasLifecycle checks session sharing and engine reuse with an fp32 clip.
+// TestHaasLifecycle checks session sharing and engine reuse with an int8 clip.
 //
 //   - VRC_TSUYAKU_TEST_ORT_LIB names the pinned ONNX Runtime CPU shared library.
-//   - VRC_TSUYAKU_TEST_HAAS_BUNDLE names the Haas bundle with the fp32 encoder.
+//   - VRC_TSUYAKU_TEST_HAAS_BUNDLE names the Haas bundle with the int8 encoder.
 //   - VRC_TSUYAKU_TEST_HAAS_WAV_DIR contains the test WAV clips.
-//   - VRC_TSUYAKU_TEST_HAAS_REF_FP32 names the Python fp32 JSONL reference.
+//   - VRC_TSUYAKU_TEST_HAAS_REF_INT8 names the Python int8 JSONL reference.
 //
-// See [TestHaasCPUParity] for clip and reference formats, reference generation and the native Windows commands.
+// See [TestHaasCPUParity] for clip and reference formats.
 //
 //	nix develop -c go test ./internal/asr -run '^TestHaasLifecycle$' -v -count=1 -timeout=45m
 func TestHaasLifecycle(t *testing.T) {
 	lib := requireEnv(t, "VRC_TSUYAKU_TEST_ORT_LIB")
 	bundle := requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_BUNDLE")
 	wavDir := requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_WAV_DIR")
-	refs, err := readReferences(requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_REF_FP32"))
+	refs, err := readReferences(requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_REF_INT8"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,8 +95,8 @@ func TestHaasLifecycle(t *testing.T) {
 		other.Close()
 		t.Fatal("accepted a second live engine")
 	}
-	h := loadTestHaas(t, e, bundle, false)
-	if again := loadTestHaas(t, e, bundle, false); again != h {
+	h := loadTestHaas(t, e, bundle)
+	if again := loadTestHaas(t, e, bundle); again != h {
 		t.Fatal("model sessions were not shared")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -129,10 +131,10 @@ func TestHaasLifecycle(t *testing.T) {
 	if _, err := h.Transcribe(t.Context(), audio, nil); err == nil {
 		t.Fatal("transcription succeeded after close")
 	}
-	if _, _, err := e.LoadHaas(catalog.HaasBundle(bundle, false)); err == nil {
+	if _, _, err := e.LoadHaas(catalog.HaasBundle(bundle)); err == nil {
 		t.Fatal("load succeeded after close")
 	}
-	if _, err := NewEngine(catalog.HaasBundle(bundle, false).Vocabulary); err == nil || !strings.Contains(err.Error(), "restart") {
+	if _, err := NewEngine(catalog.HaasBundle(bundle).Vocabulary); err == nil || !strings.Contains(err.Error(), "restart") {
 		t.Fatalf("different library after close: %v", err)
 	}
 	// A new engine must recover after the previous environment closes.

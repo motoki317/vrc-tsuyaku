@@ -77,33 +77,22 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Haas-ASR and Haas-ja-v1.0
+## Haas-ASR and Haas-ja-v1.5
 
-Source: [third-intelligence/Haas-ASR](https://github.com/third-intelligence/Haas-ASR/tree/acc614f68769dcbfae9dba96b48439c4a66295af), commit `acc614f68769dcbfae9dba96b48439c4a66295af`. License: Apache-2.0.
-Model: [third-intelligence/Haas-ja-v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0). License: Apache-2.0.
+Source: [third-intelligence/Haas-ASR](https://github.com/third-intelligence/Haas-ASR/tree/b4c7a4febb51c91ca8ec9d11e1851ae61022866c), commit `b4c7a4febb51c91ca8ec9d11e1851ae61022866c`. License: Apache-2.0.
+Model: [third-intelligence/Haas-ja-v1.5-ONNX](https://huggingface.co/third-intelligence/Haas-ja-v1.5-ONNX). License: Apache-2.0.
 
-`tools/haas-export/export_onnx.py` calls Haas-ASR's model loader and extracts the checkpoint's tokenizer.
-`tools/haas-export/export_onnx_decoder.py` reimplements the prediction network of `src/haas_asr/prednet.py`: its layer order and the convolution and recurrent states that it passes from one step to the next.
-`tools/haas-export/haas_full_onnx.py` passes the same states to the exported network.
-`internal/asr/haas.go` uses the same prediction states and exported networks.
-These files copy no Haas-ASR source code. The generated ONNX files contain converted model weights.
-The app downloads the Haas bundle from [motoki317/Haas-ja-v1.0-onnx](https://huggingface.co/motoki317/Haas-ja-v1.0-onnx).
+`internal/asr/mel.go` and `internal/asr/haas.go` reimplement the mel frontend and offline ONNX decoder in `ondevice/common/runtime.py` and `ondevice/onnx/decoder.py` without copying source code.
 
-Neither the pinned Haas-ASR checkout nor the Haas-ja-v1.0 model repository contains a NOTICE file.
-[The Apache-2.0 license text](tools/haas-export/licenses/Apache-2.0.txt) is Haas-ASR's LICENSE file. `tools/haas-export/export.sh` copies it into the Haas ONNX bundle as `LICENSE`.
-
-[Haas-ASR license text](cmd/vrc-tsuyaku/notices/other/Haas-ASR@acc614f68769dcbfae9dba96b48439c4a66295af/LICENSE).
+[Haas-ASR license text](cmd/vrc-tsuyaku/notices/other/Haas-ASR@b4c7a4febb51c91ca8ec9d11e1851ae61022866c/LICENSE).
 
 ## NVIDIA NeMo
 
 Source: [NVIDIA/NeMo](https://github.com/NVIDIA/NeMo), nemo-toolkit 2.7.3. License: Apache-2.0.
 
-`tools/haas-export/export_onnx.py` calls NeMo's encoder exporter.
-`tools/haas-export/export_onnx_decoder.py` reimplements `FilterbankFeatures` from `nemo/collections/asr/parts/preprocessing/features.py`.
-`tools/haas-export/haas_full_onnx.py` reimplements greedy TDT decoding from `nemo/collections/asr/parts/submodules/rnnt_greedy_decoding.py`.
-`internal/asr/tdt.go` implements the same decoding loop in Go.
-`tools/haas-export/haas_full_onnx.py` and `internal/asr/haas.go` reimplement `TranscriptionTensorDataset._pad_audio` from `nemo/collections/asr/parts/mixins/transcription.py`.
-They zero-pad clips under one second to one second, splitting padding across both sides with any extra sample on the right.
+`internal/asr/tdt.go` reimplements greedy TDT decoding.
+`internal/asr/haas.go` reimplements `TranscriptionTensorDataset._pad_audio` from `nemo/collections/asr/parts/mixins/transcription.py`.
+It zero-pads clips under one second to one second, splitting padding across both sides with any extra sample on the right.
 No NeMo source code is copied.
 
 `internal/asr/hints.go` and `internal/asr/speculation.go` reimplement NeMo's GPU-accelerated phrase-boosting tree (GPU-PB) for greedy transducer decoding.
@@ -125,12 +114,9 @@ VRC Tsuyaku copies no Whisper source code.
 
 [License text](cmd/vrc-tsuyaku/notices/other/whisper@86098128c0b4f24f0e2aa2994de830614b474227/LICENSE).
 
-## flash-linear-attention
+## Gonum
 
-Source: [fla-org/flash-linear-attention](https://github.com/fla-org/flash-linear-attention), version 0.5.2. License: MIT.
-
-`tools/haas-export/export_onnx_decoder.py` reimplements the single-step KDA recurrence from `fla/ops/kda/fused_recurrent.py`, `ShortConvolution.step` from `fla/modules/convolution.py` and `FusedRMSNormGated` from `fla/modules/layernorm_gated.py`.
-It copies no upstream source code or Triton kernels.
+Both executables use [Gonum](https://gonum.org/) v0.18.0 for the Fourier transform in `internal/asr/mel.go`. [BSD-3-Clause license](cmd/vrc-tsuyaku/notices/modules/gonum.org/v1/gonum@v0.18.0/LICENSE).
 
 ## ONNX Runtime
 
@@ -138,7 +124,6 @@ Source: [microsoft/onnxruntime](https://github.com/microsoft/onnxruntime), versi
 
 The app downloads the CPU build of ONNX Runtime.
 
-`tools/haas-export/quantize_onnx.py` calls the int8 quantizer, and `tools/haas-export/haas_full_onnx.py` calls the inference API. Neither script copies ONNX Runtime source code.
 `internal/asr` calls the runtime through the Go binding [getcharzp/onnxruntime_purego](https://github.com/getcharzp/onnxruntime_purego), version v1.28.0 (MIT).
 The binding depends on [ebitengine/purego](https://github.com/ebitengine/purego), version v0.9.0 (Apache-2.0). Both Go modules are compiled into the executable.
 
@@ -148,7 +133,7 @@ Go module license texts: [onnxruntime_purego](cmd/vrc-tsuyaku/notices/modules/gi
 
 Source: [istupakov/onnx-asr](https://github.com/istupakov/onnx-asr), version 0.12.0. License: MIT.
 
-`tools/haas-export/export_vocab.py` writes onnx-asr's `<piece> <id>` vocabulary format, and `internal/asr/vocab.go` reads it.
+`internal/asr/vocab.go` reads the onnx-asr `<piece> <id>` vocabulary format.
 `internal/catalog/pins.go` uses onnx-asr's Parakeet file names.
 `internal/asr/parakeet.go` reimplements the combined prediction/joint step from `models/nemo.py`.
 For Parakeet v2, the app downloads the onnx-asr 0.12.0 wheel from [PyPI](https://pypi.org/project/onnx-asr/0.12.0/) and extracts `onnx_asr/preprocessors/data/nemo128.onnx`.

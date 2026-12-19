@@ -13,7 +13,7 @@ package catalog
 // Record the size and SHA-256 of onnx_asr/preprocessors/data/nemo128.onnx extracted from that wheel.
 // For Silero, fetch the graph at the selected tag's commit and compute its size and SHA-256 from those bytes.
 const (
-	haasBase       = "https://huggingface.co/motoki317/Haas-ja-v1.0-onnx/resolve/1cd4824d0f733b67bb4820adfdd0a38a0f17a55b/"
+	haasBase       = "https://huggingface.co/third-intelligence/Haas-ja-v1.5-ONNX/resolve/c456bae7792f550169e40c6141ce311f112795c7/Haas-ja-v1.5-int8/"
 	parakeetBase   = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/"
 	parakeetV3Base = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/"
 	plamoBase      = "https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/resolve/" + plamoRevision + "/"
@@ -28,17 +28,16 @@ func plamoArtifact(name, base, file string, size int64, hash string, memoryBytes
 }
 
 var artifacts = map[string]entry{
-	// Only the int8 encoder ships: on 600 Japanese clips from FLEURS, ReazonSpeech and SpeechBSD,
-	// its CER (jacer 1.2.0) stays within 0.3 points of fp32's with ONNX Runtime 1.31.1 on a Linux CPU.
-	Haas: {referenceEncoder: "encoder.onnx", Artifact: Artifact{Name: "Haas Japanese int8", MemoryBytes: 1365610496, Languages: recognizerLanguages(Haas),
-		Licenses: []License{{Name: "Apache-2.0", URL: haasBase + "LICENSE", Covers: "Haas model and export"}},
+	Haas: {Artifact: Artifact{Name: "Haas Japanese int8", MemoryBytes: 808538112, Languages: recognizerLanguages(Haas),
+		Licenses: []License{{Name: "Apache-2.0", URL: "https://www.apache.org/licenses/LICENSE-2.0", Covers: "Haas model and export"}},
 		Sources: []Source{
-			plain(haasBase, "features.onnx", "features", 1192336, "e7eab6e413919b88a62a697dc3821646491635e431d587bced33c8b888550d53"),
-			plain(haasBase, "encoder.int8.onnx", "encoder", 654132121, "46e46bce6a4ee2b60abc5075dcfc0c76582b6558fa4cba525aa85282612130af"),
-			plain(haasBase, "decoder_step.onnx", "decoder", 17145714, "3997b4068cee928fba00455605c52e8fcbcee7a788f23b784bd5bc082872fca8"),
-			plain(haasBase, "joint.onnx", "joint", 10516603, "23f5699bf6911483ed9c361e594e7858fba3352f658e39603526442c95d41fca"),
-			plain(haasBase, "vocab.txt", "vocabulary", 28704, "ec78b13c5d9f156cf0d5fdbd6b5aec5785680f319c92630c11d5d11b14b83a84"),
-			plain(haasBase, "LICENSE", "", 11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
+			plain(haasBase, "mel_window.f32", "window", 1600, "6a66c2c694505b41b8987c4885a618e1a32612b43a4935a208a3c9c956b22d02"),
+			plain(haasBase, "mel_filterbank.f32", "filterbank", 131584, "eb5cf9eb93b8038062ebc849b14ec85098abe1c915bc22262be8ad336bcf563a"),
+			plain(haasBase, "encoder.onnx", "encoder", 1046376, "b273cdd8d185dfcac1814fde5bf7065af3f0f98fd699ddc6eb796c31fbbd80a1"),
+			plain(haasBase, "encoder_weights.bin", "", 655100928, "5bdc29727071800d5164282b04024703d8bda5e4eeae5b8d5db9a57f3fc9072d"),
+			plain(haasBase, "decoder_step.onnx", "decoder", 25046229, "37b3ee9e7b6b122ec78921d335aac36974c71e1d189db7bc16bc3fc5013581ea"),
+			plain(haasBase, "decoder_joint.onnx", "joint", 7893705, "4b3e45d2570df3050f403e4394738910d6ee91c252701e2c87ff82712adfa871"),
+			plain(haasBase, "vocab.json", "vocabulary", 23661, "156c91933e9297a962ace483cf6a82af744e973c68ed6087b9b283ea0ed5c0d0"),
 		}}},
 	Parakeet: {Artifact: Artifact{Name: "Parakeet TDT 0.6B v2 int8", MemoryBytes: 1354338304, Languages: recognizerLanguages(Parakeet),
 		Licenses: []License{{Name: "CC-BY-4.0", URL: "https://creativecommons.org/licenses/by/4.0/", Covers: "NVIDIA weights and ONNX conversion"}, {Name: "MIT", URL: "https://github.com/istupakov/onnx-asr/blob/v0.12.0/LICENSE", Covers: "onnx-asr feature extractor"}},
