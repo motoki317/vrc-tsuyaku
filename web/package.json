@@ -13,7 +13,7 @@
     "jsdom": "31.2.0",
     "playwright-core": "1.66.0",
     "prettier": "3.10.2",
-    "vite": "8.4.2",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   },
   "dependencies": {
