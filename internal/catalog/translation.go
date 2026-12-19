@@ -23,8 +23,8 @@ type Translator struct {
 }
 
 var translators = []Translator{
-	{ID: Translator2B, Artifact: PLaMo, Default: true, Speed: 1},
-	{ID: Translator08B, Artifact: PLaMo08B, Speed: 562588500.0 / 158268955},
+	{ID: Translator2B, Artifact: PLaMo, Speed: 1},
+	{ID: Translator08B, Artifact: PLaMo08B, Default: true, Speed: 562588500.0 / 158268955},
 }
 
 func Translators() []Translator { return slices.Clone(translators) }

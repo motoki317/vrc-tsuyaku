@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -76,10 +77,10 @@ func TestInstalledLicenseRenewal(t *testing.T) {
 		return nil
 	}
 	a.startEnabled()
-	if w := request(a, "POST", "/api/flows/self/start", ""); w.Code != http.StatusConflict {
-		t.Fatalf("old consent allowed startup: %d", w.Code)
+	if w := request(a, "POST", "/api/flows/self/start", ""); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), string(errcode.LicenseRequired)) {
+		t.Fatalf("unexpected license response: %d %s", w.Code, w.Body.String())
 	}
-	if w := request(a, "POST", "/api/licenses/"+catalog.PLaMo, ""); w.Code != http.StatusOK {
+	if w := request(a, "POST", "/api/licenses/"+catalog.PLaMo08B, ""); w.Code != http.StatusOK {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	waitFor(t, func() bool { return starts.Load() == 2 })
