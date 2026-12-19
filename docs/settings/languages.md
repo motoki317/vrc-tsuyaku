@@ -15,26 +15,13 @@ Japanese recognition omits fillers such as “um” and false starts from the tr
 
 "Detect" recognizes each phrase in English, the languages in the v3 row, and Czech, Danish, Greek, Finnish, Maltese, Romanian, and Ukrainian. It does not recognize Japanese.
 
-## Live drafts
+## Streaming
 
-Turn this on for “My voice” or “Others' voices” to see words as someone speaks and translations when available. Both switches default to off. Drafts can change. For the final result, VRC Tsuyaku recognizes the whole phrase again.
+Turn on Streaming to see words as someone speaks and translations as they become available. Only “My voice” sends these updates to the [chatbox](chatbox.md).
 
-Only “My voice” sends drafts to the [chatbox](chatbox.md). Each message replaces the last. If no final result arrives, a wrong draft can stay visible. After a draft send attempt, the final message may wait up to 1.5 seconds for the next send slot. The chatbox never waits for an unsent draft before sending a final message.
+Streaming uses more CPU. With both Streaming switches on, the final translation may take a few seconds longer.
 
-In a CPU test (Core i9-12900K, WSL2, PLaMo 3 Translate 2B, ten 3–5 second clips per flow), drafts roughly doubled recognition work. Peak memory changed little. The first draft took 2.1–4.3 seconds from speech start (median by language). Your times will vary.
-
-Seconds from speech end to final translation, before chatbox delivery (90th percentile, off → on):
-
-| Spoken language | One flow | Both flows |
-|---|---|---|
-| Japanese | 1.91 → 2.19 | 2.29 → 4.49 |
-| English | 1.90 → 2.23 | 2.55 → 5.74 |
-| German | 1.93 → 2.26 | 2.77 → 5.37 |
-| Detect (English or German) | 2.07 → 2.15 | 3.36 → 5.01 |
-
-With Detect, the second flow was “My voice” in German.
-
-Before going back to v0.5.0, turn both switches off. If either stays on, v0.5.0 rejects `settings.yaml`.
+Before going back to v0.5.0, turn off both Streaming switches. Otherwise, v0.5.0 cannot read `settings.yaml`.
 
 ## Translation
 
