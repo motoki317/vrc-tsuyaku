@@ -121,7 +121,7 @@ func newApp(ctx context.Context, dir string) (*app, error) {
 		a.artifacts[artifact.ID] = state
 	}
 	for _, name := range config.FlowNames() {
-		run := &flowRun{status: flowState{State: flowStopped}}
+		run := &flowRun{partials: new(pipeline.Partials), status: flowState{State: flowStopped}}
 		run.clearLevel()
 		a.flows[name] = run
 	}

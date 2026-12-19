@@ -316,8 +316,9 @@ func (a *app) streamEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	rc := http.NewResponseController(w)
 	var id uint64
+	seen := make(map[config.Flow]event)
 	for {
-		records, changed := a.events.after(id)
+		records, changed := a.events.read(id, seen)
 		if err := rc.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
 			return
 		}
@@ -325,7 +326,7 @@ func (a *app) streamEvents(w http.ResponseWriter, r *http.Request) {
 			if err := json.NewEncoder(w).Encode(e); err != nil {
 				return
 			}
-			id = e.ID
+			id = max(id, e.ID)
 		}
 		if len(records) == 0 {
 			if _, err := io.WriteString(w, "\n"); err != nil {

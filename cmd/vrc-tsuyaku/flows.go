@@ -42,9 +42,10 @@ func (s flowState) active() bool {
 }
 
 type flowRun struct {
-	cancel context.CancelFunc
-	done   chan struct{}
-	status flowState
+	partials *pipeline.Partials
+	cancel   context.CancelFunc
+	done     chan struct{}
+	status   flowState
 	// Use NaN for a missing dBFS reading because zero is a valid level.
 	level atomic.Uint64
 }
@@ -100,8 +101,9 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 		return err
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
-	run := &flowRun{cancel: cancel, done: make(chan struct{}), status: flowState{State: flowStarting}}
+	run := &flowRun{partials: a.flows[name].partials, cancel: cancel, done: make(chan struct{}), status: flowState{State: flowStarting}}
 	run.clearLevel()
+	run.partials.Configure(s.Flows.Partials(name))
 	a.flows[name] = run
 	a.mu.Unlock()
 	a.emit(name, kindState, string(flowStarting))
@@ -132,6 +134,7 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 				return a.settings.Flows.CutLevel(name)
 			}
 			stages.Meter = run.meter
+			stages.Partials = run.partials
 			a.mu.Lock()
 			run.status = flowState{State: flowRunning}
 			a.mu.Unlock()
