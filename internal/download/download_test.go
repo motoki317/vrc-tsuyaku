@@ -485,3 +485,41 @@ func TestNetworkErrorHasNoDirectoryHint(t *testing.T) {
 	}
 	assertClean(t, m)
 }
+
+func TestHaasRetirement(t *testing.T) {
+	body := []byte("verified")
+	m, s := testManager(t, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(body) })
+	a := fixture(body)
+	a.ID = catalog.Haas
+	a.Sources[0].URL = s.URL
+	old := filepath.Join(m.dataDir, "downloads", catalog.RetiredHaas)
+	if err := os.MkdirAll(old, 0700); err != nil {
+		t.Fatal(err)
+	}
+	body[0] = 'X'
+	if err := m.install(t.Context(), a, nil); err == nil {
+		t.Fatal("installed corrupt replacement")
+	}
+	if ok, err := m.check(t.Context(), a); ok || err != nil {
+		t.Fatalf("failed download: %t, %v", ok, err)
+	}
+	if _, err := os.Stat(old); err != nil {
+		t.Fatal(err)
+	}
+	body[0] = 'v'
+	if err := m.install(t.Context(), a, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("old installation after download: %v", err)
+	}
+	if err := os.Mkdir(old, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := m.check(t.Context(), a); !ok || err != nil {
+		t.Fatalf("restart: %t, %v", ok, err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("old installation after restart: %v", err)
+	}
+}
