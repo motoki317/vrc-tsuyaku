@@ -15,7 +15,91 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/config"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
 	"github.com/motoki317/vrc-tsuyaku/internal/translate"
+	"github.com/motoki317/vrc-tsuyaku/internal/vad"
 )
+
+func TestDraftsKeepSpokenLanguage(t *testing.T) {
+	type route struct{ draft, final string }
+	routes := []route{{"de", "auto"}, {"auto", "fr"}}
+	for _, language := range catalog.Languages().Spoken {
+		routes = append(routes, route{language.Code, language.Code})
+	}
+	for _, r := range routes {
+		t.Run(r.draft+"/"+r.final, func(t *testing.T) {
+			a := testApp(t)
+			for id, artifact := range a.artifacts {
+				artifact.State = artifactInstalled
+				a.artifacts[id] = artifact
+			}
+			a.translator = testTranslator(t)
+			a.settings.Flows.World = config.WorldFlow{Spoken: r.draft, Target: "ko", Partials: true}
+			const prefix = 63 * vad.WindowSamples
+			finish := make(chan struct{})
+			translate := func(spoken string) pipeline.Translator {
+				return func(_ context.Context, phrase string, settings pipeline.PhraseSettings) (string, error) {
+					want := catalog.TranslatorSource(spoken)
+					if settings.SourceLang != want || settings.TargetLang != "ko" {
+						t.Errorf("translation of %q: got %q → %q, want %q → %q", phrase, settings.SourceLang, settings.TargetLang, want, "ko")
+					}
+					return "translated " + phrase, nil
+				}
+			}
+			a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {
+				return pipeline.Stages{
+					Source: recordingSource(func(ctx context.Context, consume func([]float32) error) error {
+						if err := consume(make([]float32, prefix)); err != nil {
+							return err
+						}
+						select {
+						case <-ctx.Done():
+							return ctx.Err()
+						case <-finish:
+							return consume(make([]float32, vad.WindowSamples))
+						}
+					}),
+					Probability: func(context.Context, []float32) (float32, error) { return 1, nil },
+					Recognize: func(_ context.Context, audio []float32, _ pipeline.PhraseSettings) (string, error) {
+						if len(audio) == prefix {
+							return "hello", nil
+						}
+						return "Hallo zusammen", nil
+					},
+					TranslatePartial: translate(r.draft),
+					Translate:        translate(r.final),
+				}, nil
+			}
+			if err := a.start(config.World, a.settings); err != nil {
+				t.Fatal(err)
+			}
+			check := func(kind pipeline.Kind, spoken, original string) {
+				t.Helper()
+				waitFor(t, func() bool {
+					events, _ := a.events.after(0)
+					for _, e := range events {
+						if e.Kind != kind || e.Text == "" {
+							continue
+						}
+						if e.SourceLang != spoken || e.TargetLang != "ko" || e.Original != original || e.Text != "translated "+original {
+							t.Fatalf("unexpected %s: %+v", kind, e)
+						}
+						return true
+					}
+					return false
+				})
+			}
+			check(pipeline.KindPartial, r.draft, "hello")
+			if r.draft != r.final {
+				s := cloneSettings(a.settings)
+				s.Flows.World.Spoken = r.final
+				if err := a.saveSettings(s); err != nil {
+					t.Fatal(err)
+				}
+			}
+			close(finish)
+			check(pipeline.KindTranslated, r.final, "Hallo zusammen")
+		})
+	}
+}
 
 func TestLanguageAndReadingTimeChangesReachRunningPipeline(t *testing.T) {
 	type pair struct{ source, target string }
