@@ -7,7 +7,6 @@
 1. [vrc-tsuyaku-windows.zip](https://github.com/motoki317/vrc-tsuyaku/releases/latest/download/vrc-tsuyaku-windows.zip)をダウンロードします。
 2. zipファイルを右クリックして「すべて展開」を選びます。アプリは設定と数GBのモデルを展開先のフォルダーに保存するため、`Program Files`やOneDriveがバックアップするフォルダー（デスクトップやドキュメントなど）以外の場所に展開してください。zipがダウンロードフォルダーにあれば、既定の展開先のままでかまいません。
 3. 展開したフォルダー内の`vrc-tsuyaku.exe`をダブルクリックします。アプリには署名がないため、「WindowsによってPCが保護されました」と表示されたら、「詳細情報」→「実行」を選びます。黒いウィンドウとブラウザーの画面が開いたら、[初回起動](#first-launch)に進みます。
-   <!-- Needs a Windows screenshot (Japanese UI, 1200 px wide, cropped to the dialog): the SmartScreen dialog after 「詳細情報」, with the 「実行」 button visible. -->
 
 ### メモリとディスクの使用量 {#memory-and-disk-use}
 

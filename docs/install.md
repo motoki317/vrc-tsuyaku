@@ -7,7 +7,6 @@ Use 64-bit Windows 11 or 64-bit Windows 10 (version 2004 or later). In one test 
 1. Download [vrc-tsuyaku-windows.zip](https://github.com/motoki317/vrc-tsuyaku/releases/latest/download/vrc-tsuyaku-windows.zip).
 2. Right-click the zip file and select “Extract All”. Extract it outside `Program Files` and folders that OneDrive backs up (such as Desktop and Documents), because the app saves its settings and several gigabytes of models in the extracted folder. The suggested destination works if the zip is in your Downloads folder.
 3. Double-click `vrc-tsuyaku.exe` in the extracted folder. The app is not signed, so if Windows says “Windows protected your PC”, click “More info”, then “Run anyway”. When a console window and a browser page open, continue with [First launch](#first-launch).
-   <!-- Needs a Windows screenshot (English UI, 1200 px wide, cropped to the dialog): the SmartScreen dialog after “More info”, with the “Run anyway” button visible. -->
 
 ### How much memory and disk it uses {#memory-and-disk-use}
 
