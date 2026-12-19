@@ -10,8 +10,6 @@ In Settings → Glossary, add a word in each language. For example, pair Japanes
 
 Test each entry in a sentence that uses the word in another sense. For example, 真冬 → “Mafuyu” can turn 真冬の朝 (a midwinter morning) into “Mafuyu’s morning”. If an entry changes unintended sentences, remove it or clear its kana reading.
 
-Remove all entries before downgrading to version 0.2.0 or older, because those versions show a settings error when the glossary is not empty.
-
 ## Languages and words
 
 Each entry pairs two words with their languages. It applies to either flow when the spoken and translation languages match the pair, in either order.
@@ -21,3 +19,5 @@ Recognition favors the spoken word, the transcript uses the entry’s spelling, 
 ## Kana reading
 
 Kana reading is optional for Japanese entries. Use it for words written in kanji or Latin letters. Recognition favors both the kana reading and the word. When it hears the reading, the transcript uses the word’s spelling.
+
+Remove all entries before downgrading to version 0.2.0 or older, because those versions show a settings error when the glossary is not empty.

@@ -38,12 +38,13 @@ v0.5.0に戻す前に、両方ともオフにしてください。片方でも�
 
 ## 翻訳 {#translation}
 
-[PLaMo 3 Translate 2B](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF)または[0.8B](https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF)が、やさしい日本語を含む54の言語に翻訳します。ポルトガル語、スウェーデン語と、「自動判定」でしか認識しない7言語は、PLaMoの対応言語に含まれていないため、これらの言語からの翻訳は誤ることがあります。
+PLaMoのどちらの翻訳モデルにも[PLaMoコミュニティライセンス](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/blob/4f672106b847200bfdc0f6af6c321cd94eba1aed/LICENSE/ja)が適用されます。
 
-どちらのモデルにも[PLaMoコミュニティライセンス](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/blob/4f672106b847200bfdc0f6af6c321cd94eba1aed/LICENSE/ja)が適用されます。第2条には次のように定められています。
+- 第2条の年齢条件を満たすか、親権者または法定代理人の同意を得てください。
+- ほかのプレイヤーがチャットボックスで翻訳を読む場合は、第5条第4項の表示を自分で行ってください。アプリは自動で表示しません。
 
 > ユーザーは、18歳以上又はその居住国で単独で契約を締結できる年齢に達していなければならない。但し、ユーザーの親権者又は法定代理人が本契約をユーザーが締結することに同意している場合はこの限りではない。
 
-ほかのプレイヤーがチャットボックスであなたの翻訳を読む場合は、第5条第4項が適用されます。この条項が求める表示をアプリは付けないので、自分で表示する必要があります。
-
 > ユーザーは、生成物（生成物を含むデータセットを含む。）を第三者に提供又は公開する場合、当該生成物を利用して学習したモデルには本契約の条件が適用される旨を、当該第三者が認識できる方法で表示しなければならない。
+
+[PLaMo 3 Translate 2B](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF)または[0.8B](https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF)が、やさしい日本語を含む54の言語に翻訳します。ポルトガル語、スウェーデン語と、「自動判定」でしか認識しない7言語は、PLaMoの対応言語に含まれていないため、これらの言語からの翻訳は誤ることがあります。

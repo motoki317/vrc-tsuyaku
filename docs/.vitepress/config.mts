@@ -54,7 +54,6 @@ export default defineConfig({
         // Each parent page holds what its children share, and each child holds one variant.
         // Settings children follow the order of the app's Settings screen.
         sidebar: [
-          { text: 'How it works', link: '/design' },
           { text: 'Install', link: '/install' },
           {
             text: 'Settings',
@@ -66,6 +65,7 @@ export default defineConfig({
               { text: 'Chatbox', link: '/settings/chatbox' },
             ],
           },
+          { text: 'How it works', link: '/design' },
           { text: 'Development', link: '/development/' },
         ],
         editLink: { pattern: editLink },
@@ -79,7 +79,6 @@ export default defineConfig({
       themeConfig: {
         // Labels follow the app's Japanese UI.
         sidebar: [
-          { text: 'しくみ', link: '/ja/design' },
           { text: 'インストール', link: '/ja/install' },
           {
             text: '設定',
@@ -91,6 +90,7 @@ export default defineConfig({
               { text: 'チャットボックス', link: '/ja/settings/chatbox' },
             ],
           },
+          { text: 'しくみ', link: '/ja/design' },
           { text: '開発', link: '/ja/development/' },
         ],
         editLink: { pattern: editLink, text: 'GitHubでこのページを編集' },
