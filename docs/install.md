@@ -2,28 +2,28 @@
 
 ## Windows
 
-Use 64-bit Windows 11 or 64-bit Windows 10 (version 2004 or later).
-
-VRC Tsuyaku needs memory and disk space on top of what VRChat uses. On one Windows 11 PC with an Intel Core i9-12900K and 96 GB of RAM, it used up to 4.8 GB of memory and 3.2 GB of disk with the default models while translating both My voice and Others' voices. With [PLaMo 3 Translate 0.8B](./settings/languages.md#translation), it used 2.6 GB of memory and 2.0 GB of disk. These are measurements on that PC, not tested minimums.
+64-bit Windows 11 or Windows 10 (version 2004 or later) · Up to 4.8 GB RAM · 3.2 GB disk
 
 1. Download [vrc-tsuyaku-windows.zip](https://github.com/motoki317/vrc-tsuyaku/releases/latest/download/vrc-tsuyaku-windows.zip).
-2. Right-click the zip file and select “Extract All”. Because the app saves its settings and several gigabytes of models in the extracted folder, choose a destination outside `Program Files` and folders that OneDrive backs up (such as Desktop and Documents), and extract it. If the zip is in your Downloads folder, the suggested destination works.
-3. Double-click `vrc-tsuyaku.exe` in the extracted folder. The app is not signed, so if Windows says “Windows protected your PC”, click “More info”, then “Run anyway”. When a console window and a browser page open, continue with [First launch](#first-launch).
-   <!-- Needs a Windows screenshot (English UI, 1200 px wide, cropped to the dialog): the SmartScreen dialog after “More info”, with the “Run anyway” button visible. -->
+2. Right-click the zip → **Extract All**. Use the suggested folder under Downloads. Avoid `Program Files` and folders backed up by OneDrive.
+3. Double-click `vrc-tsuyaku.exe` in the extracted folder. If Windows warns about the unsigned app: **More info → Run anyway**.
+4. Continue with [First launch](#first-launch) in your browser.
 
 ## Linux
 
-Download [vrc-tsuyaku-linux.tar.gz](https://github.com/motoki317/vrc-tsuyaku/releases/latest/download/vrc-tsuyaku-linux.tar.gz), extract it and run `vrc-tsuyaku/vrc-tsuyaku`. Use PulseAudio or PipeWire with `pipewire-pulse`. “Others' voices” has been tested with playback programs, not with VRChat under Proton.
+Download [vrc-tsuyaku-linux.tar.gz](https://github.com/motoki317/vrc-tsuyaku/releases/latest/download/vrc-tsuyaku-linux.tar.gz), extract it and run `vrc-tsuyaku/vrc-tsuyaku`. Use PulseAudio or PipeWire with `pipewire-pulse`. “Others’ voices” is untested in VRChat under Proton.
 
 ## First launch
 
-Follow the setup page in your browser. If your chatbox stays empty, enable OSC in VRChat: Action Menu → Options → OSC → Enabled.
+Choose your languages and follow the setup steps in your browser.
 
-![The setup page with Download all](./assets/setup.png)
+![The Download all button below the language choices](./assets/setup.png)
+
+**Empty chatbox?** In VRChat: Action Menu → Options → OSC → Enabled.
 
 ## Update or uninstall
 
-First exit the app with Exit at the top of its page. Your settings and models are in the [data folder](./settings/index.md#data-folder), which defaults to the folder that holds `vrc-tsuyaku.exe`.
+Select **Exit** at the top of the page first.
 
-- **Update**: Extract the latest [vrc-tsuyaku-windows.zip](https://github.com/motoki317/vrc-tsuyaku/releases/latest/download/vrc-tsuyaku-windows.zip) and copy `vrc-tsuyaku.exe` over the old one. The zip holds only this file, so your settings and models stay. On Linux, extract the latest tar.gz where you extracted the old one.
-- **Uninstall**: Delete the folder that holds `vrc-tsuyaku.exe`. If you started the app with `-data-dir`, also delete the folder it names. The app writes nothing anywhere else.
+- **Update**: On Windows, extract the latest [vrc-tsuyaku-windows.zip](https://github.com/motoki317/vrc-tsuyaku/releases/latest/download/vrc-tsuyaku-windows.zip) and replace only `vrc-tsuyaku.exe`. On Linux, extract the latest tar.gz in the same location.
+- **Uninstall**: Delete the extracted app folder. If you started the app with `-data-dir`, also delete the [data folder](./settings/index.md#data-folder) it names.
