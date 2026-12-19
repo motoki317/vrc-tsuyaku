@@ -4,20 +4,19 @@
 
 ## Give readers more time
 
-In Settings → Chatbox, adjust the [minimum message display time](#minimum-message-display-time). Use the preview to see how long each page stays visible.
+Settings → Chatbox → [Minimum message display time](#minimum-message-display-time). Adjust the sliders and check the preview.
 
 ![Chatbox settings with a message preview](../assets/chatbox.png)
 
 ## Minimum message display time
 
-Because each new message replaces the previous one, the app waits to give readers time to finish. With default settings, it sends the next message within about 14 seconds of translation, even if the previous message’s display time has not ended.
-
-Each viewer sets a timeout in VRChat. Their chatbox hides the message after that timeout (at most 60 seconds), even if you set a longer display time.
+- By default, the next message replaces the previous one within about 14 seconds of translation, even if you set a longer time.
+- Each viewer’s VRChat timeout (up to 60 seconds) can hide messages sooner.
 
 ### Fixed added time
 
-Sets the base seconds added to each page (1–10, default 2). This gives viewers time to notice a message before reading it.
+**1–10 seconds · Default: 2.** The app adds this to each page.
 
 ### Time adjustment by message length
 
-Sets the multiplier (1–8, default 2) for the estimated time to read the message aloud. The app adds this result to the fixed added time.
+**1–8× · Default: 2×.** Multiplies the estimated reading time before the fixed time is added.

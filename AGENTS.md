@@ -26,7 +26,7 @@
 - `docs/install.md` is the only quick start. The release notes link to it instead of repeating it.
 - Every page in `docs/` has a Japanese counterpart at the same path under `docs/ja/`, updated in the same PR, and Japanese text goes through gemini-rewrite.
 - Pages hold only what happens outside the web UI or what the web UI cannot show. Link to vendor docs, such as VRChat's, for facts they own. Use a screenshot of the real UI, 1200 pixels wide, where a picture says it, and crop it to what the text explains.
-- Write only what a user needs to use the app: cut measurement setups, per-case tables and how a number was found. Do not name the test environment beside a figure. Memory and disk use stand alone, and a rough speed guide names only the CPU model.
+- Write only what a user needs to use the app, and show it with a screenshot, a diagram, or structure before text. Cut measurement setups, per-case tables, and test environment names. Memory and disk use stand alone, and a rough speed guide names only the CPU model.
 - In screenshots, mark the control the reader needs with `outline: 3px solid #ff2e93; outline-offset: 2px`. Keep its corner radius.
 - Link to files outside `docs/` with absolute GitHub URLs. Write YAML examples in block style.
 - After a docs change, run `npm ci && npm run build` in `docs/`. The build fails on dead links. `docs/Dockerfile` pins the Node version and builds the deployed image from the repository root: `docker run --rm -p 8080:80 $(docker build -q -f docs/Dockerfile .)` serves the site at http://localhost:8080.
