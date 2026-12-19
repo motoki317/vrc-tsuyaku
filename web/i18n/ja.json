@@ -26,7 +26,7 @@
   "label.missingDownloads": "未ダウンロード",
   "label.modelDownloads": "モデルダウンロード",
   "label.neededDownloads": "現在の選択に必要",
-  "label.readingTime": "メッセージの最低表示時間",
+  "label.readingTime": "次の発言をつなげる時間",
   "label.readingBase": "固定追加時間",
   "label.readingFactor": "メッセージ長に比例する時間の調整",
   "label.preview": "プレビュー",

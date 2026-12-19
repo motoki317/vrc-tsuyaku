@@ -51,20 +51,8 @@ func NewReadingTime(baseSeconds, factor float64) ReadingTime {
 	return ReadingTime{Base: time.Duration(baseSeconds * float64(time.Second)), Factor: factor}
 }
 
-func (r ReadingTime) duration(aloud time.Duration) time.Duration {
-	return r.Base + time.Duration(r.Factor*float64(aloud))
-}
-
 func (r ReadingTime) Duration(m Message) time.Duration {
-	return r.duration(SlowerReading(m).duration())
-}
-
-// Six seconds of speech is about 35 Japanese characters.
-const backlogReadAloudTime = 6 * time.Second
-
-// BacklogBound limits how long a waiting page can fall behind its translation.
-func (r ReadingTime) BacklogBound() time.Duration {
-	return r.duration(backlogReadAloudTime)
+	return r.Base + time.Duration(r.Factor*float64(SlowerReading(m).duration()))
 }
 
 type Message struct {

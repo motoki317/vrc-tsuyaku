@@ -26,7 +26,7 @@
   "label.missingDownloads": "Not downloaded",
   "label.modelDownloads": "Model downloads",
   "label.neededDownloads": "Needed for the current selection",
-  "label.readingTime": "Minimum message display time",
+  "label.readingTime": "Join next phrase within",
   "label.readingBase": "Fixed added time",
   "label.readingFactor": "Time adjustment by message length",
   "label.preview": "Preview",

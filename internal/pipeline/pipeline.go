@@ -36,8 +36,7 @@ const (
 	KindPage Kind = "page"
 	// KindMerged carries the joined translations of the message's phrases.
 	KindMerged Kind = "merged"
-	// KindSent carries empty text once the flow writes all chatbox pages for the phrase.
-	KindSent Kind = "sent"
+	KindSent   Kind = "sent"
 	// KindError carries the diagnostic text.
 	KindError Kind = "error"
 )
@@ -73,7 +72,7 @@ type Event struct {
 var nextPhraseID atomic.Uint64
 
 // Run snapshots PhraseSettings before recognition and uses it through sending.
-// Template renders the chatbox pages. Without Send it only measures whether phrases fit in one page together.
+// Template renders the chatbox text. Without Send it only measures whether phrases fit in one page together.
 type PhraseSettings struct {
 	SourceLang  string
 	TargetLang  string
@@ -91,7 +90,7 @@ type Translator func(context.Context, string, PhraseSettings) (string, error)
 
 // Stages supplies the operations for one Run.
 // Send is optional and writes one rendered page. Run emits a page event after
-// each successful write and a sent event after all of a phrase's pages succeed.
+// each successful write and a sent event for each phrase.
 // Without Send the flow has no chatbox, and the web UI keeps every message:
 // Run waits for nothing and emits no page or sent events, but still joins
 // phrases into messages and emits merged.
@@ -122,7 +121,7 @@ type Stages struct {
 }
 
 // Run recognizes waiting phrases in order. Up to 64 translated phrases can wait
-// for Send so chatbox reading time does not delay recognition or translation.
+// for Send so token waits do not delay recognition or translation.
 // A full send buffer stalls translation and recognition. Capture keeps running
 // and drops the oldest waiting phrase when the waiting queue fills.
 // The recognition stage emits skipped events in phrase order before recognizing
@@ -198,7 +197,6 @@ type result struct {
 	id                    uint64
 	original, translation string
 	settings              PhraseSettings
-	queued                time.Time
 	followsSkip           bool
 }
 
@@ -445,7 +443,6 @@ func translate(ctx context.Context, s Stages, texts <-chan result, translations 
 		}
 		r.translation = translated
 		emit(Event{PhraseID: r.id, Kind: KindTranslated, Original: r.original, Text: translated, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang})
-		r.queued = time.Now()
 		select {
 		case translations <- r:
 		case <-ctx.Done():
@@ -456,7 +453,7 @@ func translate(ctx context.Context, s Stages, texts <-chan result, translations 
 }
 
 // show reads translated phrases and emits merged events when phrases join a message.
-// With Send, it writes chatbox pages and emits page, sent and error events.
+// With Send, it writes chatbox text and emits page, sent and error events.
 // It ends when input closes, cancellation takes effect or a display error other than a template error occurs.
 func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-chan result, emit func(Event)) error {
 	display := display{send: s.Send, emit: emit}
@@ -492,7 +489,7 @@ func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-ch
 			display.breakJoin()
 		}
 		message := chatbox.Message{Original: r.original, Translation: r.translation, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang}
-		err := display.show(ctx, r.id, r.settings.Template, r.settings.ReadingTime, message, r.queued)
+		err := display.show(ctx, r.id, r.settings.Template, r.settings.ReadingTime, message)
 		phrases.pendingFinals.Add(-1)
 		if err != nil {
 			if ctx.Err() != nil {

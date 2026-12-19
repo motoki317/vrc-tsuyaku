@@ -94,11 +94,7 @@ func TestChatboxBackToBack(t *testing.T) {
 			if err := Run(t.Context(), s); err != nil {
 				t.Fatal(err)
 			}
-			last := int64(13560)
-			if join {
-				last = 9912
-			}
-			if !slices.Equal(b.times, []int64{2060, 4060, 5560, last}) || !bytes.Contains(b.packets[0], []byte("A draft\x00")) || !bytes.Contains(b.packets[1], []byte("pair\x00")) {
+			if !slices.Equal(b.times, []int64{2060, 4060, 5560, 7060, 9912}) || !bytes.Contains(b.packets[0], []byte("A draft\x00")) || !bytes.Contains(b.packets[1], []byte("pair\x00")) {
 				t.Fatalf("writes at %v: %q", b.times, b.packets)
 			}
 			if len(log.ofKind("sent")) != 2 || len(log.ofKind("page")) != 2 || (len(log.ofKind("merged")) == 1) != join {
@@ -187,7 +183,7 @@ func TestChatboxLatestAfterBacklog(t *testing.T) {
 		if err := Run(t.Context(), s); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(b.times, []int64{0, 2000, 4000}) || !bytes.Contains(b.packets[2], []byte("latest")) || len(log.ofKind("skipped")) != 1 || len(log.ofKind("sent")) != 2 {
+		if !slices.Equal(b.times, []int64{0, 1500, 3000}) || !bytes.Contains(b.packets[2], []byte("latest")) || len(log.ofKind("skipped")) != 1 || len(log.ofKind("sent")) != 2 {
 			t.Fatalf("writes at %v: %q, events %v", b.times, b.packets, log.entries)
 		}
 	})
@@ -229,7 +225,9 @@ func TestChatboxReservationAcrossTranslationHandoff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		b := &fakeChatbox{start: time.Now()}
 		s := liveStages(b)
-		s.Settings = func() PhraseSettings { return PhraseSettings{Template: chatbox.DefaultTemplate} }
+		s.Settings = func() PhraseSettings {
+			return PhraseSettings{Template: chatbox.DefaultTemplate, ReadingTime: defaultReadingTime}
+		}
 		translated, release := make(chan struct{}), make(chan struct{})
 		s.Emit = func(e Event) {
 			if e.Kind == KindTranslated {
@@ -262,7 +260,7 @@ func TestChatboxReservationAcrossTranslationHandoff(t *testing.T) {
 		if err := Run(t.Context(), s); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(b.times, []int64{0, 1500}) || !bytes.Contains(b.packets[0], []byte("first")) || !bytes.Contains(b.packets[1], []byte("draft")) {
+		if !slices.Equal(b.times, []int64{0, 1500}) || !bytes.Contains(b.packets[0], []byte("first")) || !bytes.Contains(b.packets[1], []byte("first draft")) {
 			t.Fatal(b.times, b.packets)
 		}
 	})

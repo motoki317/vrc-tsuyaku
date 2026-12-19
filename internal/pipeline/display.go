@@ -8,94 +8,80 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/chatbox"
 )
 
-// display groups a flow's phrases into messages and times their pages.
-// A message is one or more phrases shown together: one chatbox text, and one bubble in the web UI.
-// A phrase joins the latest message while that message has one page and is in its reading time,
-// if both have the same template and languages and fit in one page together.
-// With send, a replacement waits for the current page's reading time.
-// A page that joins the current message can appear immediately.
-// Without send the flow has no chatbox. The web UI keeps every message, so nothing waits.
-type display struct {
-	send      func(context.Context, string) error
-	emit      func(Event)
-	format    string
-	message   *chatbox.Message
-	firstID   uint64
-	since     time.Time
-	readUntil time.Time
+type window struct {
+	message chatbox.Message
+	until   time.Time
+}
 
+type display struct {
+	send        func(context.Context, string) error
+	emit        func(Event)
+	format      string
+	visible     []window
+	bubble      window
+	firstID     uint64
 	draftPhrase <-chan struct{}
 	draftPage   string
 }
 
-func (d *display) breakJoin() {
-	d.message = nil
+func (d *display) breakJoin() { d.visible = nil; d.bubble = window{} }
+
+func (d *display) joined(format string, m chatbox.Message) chatbox.Message {
+	now := time.Now()
+	for len(d.visible) > 0 && !now.Before(d.visible[0].until) {
+		d.visible = d.visible[1:]
+	}
+	if d.format != format || d.bubble.message.SourceLang != m.SourceLang || d.bubble.message.TargetLang != m.TargetLang {
+		d.breakJoin()
+	}
+	if len(d.visible) == 0 {
+		return m
+	}
+	joined := d.visible[0].message
+	for _, w := range d.visible[1:] {
+		joined = joined.Join(w.message)
+	}
+	return joined.Join(m)
 }
 
-// show times each page from the write that first showed it because the queue can delay that write.
-// VRChat can hide the message sooner under the viewer's Chatbox Display Duration, which caps at 60 seconds.
-func (d *display) show(ctx context.Context, id uint64, format string, reading chatbox.ReadingTime, message chatbox.Message, queued time.Time) error {
-	shown := time.Now()
-	page, trimmed, err := chatbox.Fit(format, message)
-	if err != nil {
-		if d.send == nil {
-			// The web UI still shows the phrase as its own bubble, so a later phrase must not join the message before it.
-			d.breakJoin()
-			return nil
-		}
-		return err
-	}
-	if page == "" {
+func (d *display) show(ctx context.Context, id uint64, format string, reading chatbox.ReadingTime, m chatbox.Message) error {
+	page, _, err := chatbox.Fit(format, m)
+	if err != nil && d.send == nil {
+		d.breakJoin()
 		return nil
 	}
-	merged := false
-	if current := d.message; current != nil && time.Now().Before(d.readUntil) &&
-		d.format == format && current.SourceLang == message.SourceLang && current.TargetLang == message.TargetLang {
-		joined := current.Join(message)
-		if joinedPage, cut, err := chatbox.Fit(format, joined); err == nil && !cut && joinedPage != "" {
-			message, page, merged = joined, joinedPage, true
-		}
+	if page == "" || err != nil {
+		return err
 	}
-
-	if d.send != nil && !merged {
-		due := d.readUntil
-		if limit := queued.Add(reading.BacklogBound()); limit.Before(due) {
-			due = limit
-		}
-		if delay := time.Until(due); delay > 0 {
-			timer := time.NewTimer(delay)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return context.Cause(ctx)
-			case <-timer.C:
+	joined := d.joined(format, m)
+	if d.send != nil {
+		if joined != m {
+			if text, _, err := chatbox.Fit(format, joined); err == nil && text != "" {
+				page = text
+			} else {
+				d.visible = nil
 			}
 		}
-	}
-	if d.send != nil {
 		if err := d.send(ctx, page); err != nil {
 			return err
 		}
-		shown = time.Now()
 	}
-	if !merged {
-		d.since, d.firstID = shown, id
-	}
-	d.readUntil = d.since.Add(reading.Duration(message))
-	// Keep a late write eligible for a join during its minimum display time.
-	if floor := shown.Add(chatbox.PageInterval); floor.After(d.readUntil) {
-		d.readUntil = floor
-	}
-	d.message = nil
-	if !trimmed {
-		d.format, d.message = format, &message
-	}
+	shown := time.Now()
+	w := window{m, shown.Add(reading.Duration(m))}
 	if d.send != nil {
-		d.emit(Event{PhraseID: id, Kind: KindPage, Text: page, SourceLang: message.SourceLang, TargetLang: message.TargetLang})
+		d.visible = append(d.visible, w)
+		d.emit(Event{PhraseID: id, Kind: KindPage, Text: page, SourceLang: m.SourceLang, TargetLang: m.TargetLang})
 	}
-	if merged {
-		d.emit(Event{PhraseID: id, Kind: KindMerged, Into: d.firstID, Original: message.Original, Text: message.Translation, SourceLang: message.SourceLang, TargetLang: message.TargetLang})
+	d.format = format
+	if shown.Before(d.bubble.until) {
+		joined := d.bubble.message.Join(m)
+		if text, trimmed, err := chatbox.Fit(format, joined); err == nil && !trimmed && text != "" {
+			d.bubble = window{joined, w.until}
+			d.emit(Event{PhraseID: id, Kind: KindMerged, Into: d.firstID, Original: joined.Original, Text: joined.Translation, SourceLang: m.SourceLang, TargetLang: m.TargetLang})
+			return nil
+		}
 	}
+	d.bubble, d.firstID = w, id
 	return nil
 }
 
@@ -103,14 +89,18 @@ func (d *display) tryPartial(r revision, send func(context.Context, string) (tim
 	if r.ctx.Err() != nil {
 		return time.Time{}
 	}
-	if time.Now().Before(d.readUntil) {
-		return d.readUntil
+	m := chatbox.Message{Original: r.event.Original, Translation: r.event.Text, SourceLang: r.event.SourceLang, TargetLang: r.event.TargetLang}
+	format := r.settings.Template
+	page := chatbox.RenderPartial(format, m)
+	if page == "" {
+		return time.Time{}
 	}
-	page := chatbox.RenderPartial(r.settings.Template, chatbox.Message{
-		Original: r.event.Original, Translation: r.event.Text,
-		SourceLang: r.event.SourceLang, TargetLang: r.event.TargetLang,
-	})
-	if page == "" || (r.phraseDone == d.draftPhrase && page == d.draftPage) {
+	if joined := d.joined(format, m); joined != m {
+		if text := chatbox.RenderPartial(format, joined); text != "" {
+			page = text
+		}
+	}
+	if r.phraseDone == d.draftPhrase && page == d.draftPage {
 		return time.Time{}
 	}
 	retry, err := send(r.ctx, page)

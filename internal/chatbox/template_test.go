@@ -74,20 +74,17 @@ func TestReadingTime(t *testing.T) {
 func TestReadingTimeSettings(t *testing.T) {
 	m := Message{Original: "猫", SourceLang: "ja"}
 	for _, tc := range []struct {
-		reading        ReadingTime
-		message, bound time.Duration
+		reading ReadingTime
+		message time.Duration
 	}{
-		{ReadingTime{Base: time.Second, Factor: 1}, 1170 * time.Millisecond, 7 * time.Second},
-		{ReadingTime{Base: 10 * time.Second, Factor: 1}, 10170 * time.Millisecond, 16 * time.Second},
-		{ReadingTime{Base: time.Second, Factor: 8}, 2360 * time.Millisecond, 49 * time.Second},
-		{ReadingTime{Base: 10 * time.Second, Factor: 8}, 11360 * time.Millisecond, 58 * time.Second},
-		{defaultReadingTime, 2340 * time.Millisecond, 14 * time.Second},
+		{ReadingTime{Base: time.Second, Factor: 1}, 1170 * time.Millisecond},
+		{ReadingTime{Base: 10 * time.Second, Factor: 1}, 10170 * time.Millisecond},
+		{ReadingTime{Base: time.Second, Factor: 8}, 2360 * time.Millisecond},
+		{ReadingTime{Base: 10 * time.Second, Factor: 8}, 11360 * time.Millisecond},
+		{defaultReadingTime, 2340 * time.Millisecond},
 	} {
 		if got := tc.reading.Duration(m); got != tc.message {
 			t.Errorf("%+v: Duration = %s, want %s", tc.reading, got, tc.message)
-		}
-		if got := tc.reading.BacklogBound(); got != tc.bound {
-			t.Errorf("%+v: BacklogBound = %s, want %s", tc.reading, got, tc.bound)
 		}
 	}
 }
