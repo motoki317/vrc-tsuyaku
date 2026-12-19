@@ -6,10 +6,12 @@
 
 | 音声の言語 | モデル |
 |---|---|
-| 日本語 | [Haas-ja-v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0) |
+| 日本語 | [Haas-ja-v1.5](https://huggingface.co/third-intelligence/Haas-ja-v1.5) |
 | 英語 | [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) |
 | ブルガリア語、クロアチア語、オランダ語、エストニア語、フランス語、ドイツ語、ハンガリー語、イタリア語、ラトビア語、リトアニア語、ポーランド語、ポルトガル語、ロシア語、スロバキア語、スロベニア語、スペイン語、スウェーデン語 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) |
 | 「自動判定」（「相手の声」のみ） | Parakeet TDT 0.6B v3 |
+
+日本語の音声認識では、「えーと」などのつなぎ言葉や言い直しを省いて書き起こします。
 
 「自動判定」は、フレーズごとに英語、Parakeet TDT 0.6B v3の行の言語、さらにチェコ語、デンマーク語、ギリシャ語、フィンランド語、マルタ語、ルーマニア語、ウクライナ語を認識します。日本語は認識しません。
 
