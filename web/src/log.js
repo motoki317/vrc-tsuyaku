@@ -66,6 +66,12 @@ function updatePhrase(list, e) {
 export function createLog(app) {
   const [rows, setRows] = createStore([]);
   const [speech, setSpeech] = createStore({});
+  const [drafts, setDrafts] = createStore({});
+  function clearDrafts(flow) {
+    setDrafts(d => {
+      for (const name of flow ? [flow] : Object.keys(d)) delete d[name];
+    });
+  }
   const [unread, setUnread] = createSignal(0);
   const empty = createMemo(() => !rows.some(row => row.phraseId));
   const timers = {};
@@ -82,6 +88,7 @@ export function createLog(app) {
     });
   }
   function closePending(flow) {
+    clearDrafts(flow);
     setRows(list => {
       for (const row of list) {
         if (!row.phraseId || (flow && row.flow !== flow)) continue;
@@ -95,7 +102,14 @@ export function createLog(app) {
     const { flow, kind, phraseId, time, text } = e;
     if (!flow) return;
     let announcement;
+    if (kind === 'partial') {
+      setDrafts(d => {
+        d[flow] = e.original ? e : undefined;
+      });
+      return;
+    }
     if (kind === 'speech') {
+      clearDrafts(flow);
       clearTimeout(timers[flow]);
       const delay = Date.parse(time) + 2000 - Date.now();
       if (text === 'start')
@@ -147,6 +161,8 @@ export function createLog(app) {
   return {
     rows,
     speech,
+    drafts,
+    clearDrafts,
     empty,
     event,
     closePending,

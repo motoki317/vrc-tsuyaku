@@ -242,12 +242,15 @@ func TestTranslationHistoryLanguagesAndFlows(t *testing.T) {
 		t.Fatal(err)
 	}
 	var first, other, restarted History
-	for i, tc := range []struct {
+	count := 0
+	for _, tc := range []struct {
 		history                       *History
 		source, target, phrase, prior string
 	}{
 		{&first, "ja", "en", "first flow", ""},
 		{&other, "ja", "en", "other flow", ""},
+		{nil, "ja", "en", "draft", ""},
+		{nil, "en", "ja", "other draft", ""},
 		{&first, "ja", "en", "same languages", "first flow"},
 		{&first, "ja", "ja", "new target", ""},
 		{&first, "", "ja", "auto source", ""},
@@ -263,7 +266,12 @@ func TestTranslationHistoryLanguagesAndFlows(t *testing.T) {
 		if tc.prior != "" {
 			want = append(want, chatMessage{"user", tc.prior}, chatMessage{"assistant", "translated text"})
 		}
-		assertMessages(t, requests(t, dir, 2*(i+1))[2*i], append(want, chatMessage{"user", tc.phrase}))
+		index := count
+		count++
+		if tc.history != nil {
+			count++
+		}
+		assertMessages(t, requests(t, dir, count)[index], append(want, chatMessage{"user", tc.phrase}))
 	}
 }
 

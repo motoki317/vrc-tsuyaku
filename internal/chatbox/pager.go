@@ -14,7 +14,11 @@ import (
 )
 
 const (
-	DefaultTemplate = "[{{.SourceLang}}] {{.Original}}\n[{{.TargetLang}}] {{.Translation}}"
+	originalTemplate    = "{{.Original}}"
+	TranslationTemplate = "{{.Translation}}"
+	PlainTemplate       = originalTemplate + "\n" + TranslationTemplate
+	codedOriginal       = "[{{.SourceLang}}] " + originalTemplate
+	DefaultTemplate     = codedOriginal + "\n[{{.TargetLang}}] " + TranslationTemplate
 
 	maxRunes = 144
 	maxLines = 9

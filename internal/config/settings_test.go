@@ -560,3 +560,23 @@ func TestSettingsErrorsKeepPathWithoutFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestPartialPreferences(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Decode(dir, []byte("flows:\n  self:\n    enabled: true\n"))
+	if err != nil || s.Flows.Self.Partials || s.Flows.World.Partials {
+		t.Fatalf("existing settings: %+v, %v", s, err)
+	}
+	for _, flow := range []Flow{Self, World, ""} {
+		s.Flows.Self.Partials = flow == Self
+		s.Flows.World.Partials = flow == World
+		b, err := Save(dir, s)
+		if err != nil || (flow == "" && bytes.Contains(b, []byte("partials:"))) {
+			t.Fatalf("save: %s, %v", b, err)
+		}
+		got, err := Load(dir)
+		if err != nil || got.Flows != s.Flows {
+			t.Fatalf("reload: %+v, %v", got.Flows, err)
+		}
+	}
+}

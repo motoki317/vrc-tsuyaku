@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
@@ -194,6 +195,15 @@ func (a *app) applySettings(s config.Settings, text settingsText) {
 		a.translator = nil
 	}
 	a.mu.Lock()
+	for _, name := range config.FlowNames() {
+		oldSource, oldTarget := old.Flows.Languages(name)
+		source, target := s.Flows.Languages(name)
+		templateChanged := name == config.Self && old.Chatbox.Template != s.Chatbox.Template
+		if templateChanged || old.Flows.Partials(name) != s.Flows.Partials(name) ||
+			oldSource != source || oldTarget != target || !slices.Equal(old.Glossary, s.Glossary) {
+			a.flows[name].partials.Configure(s.Flows.Partials(name))
+		}
+	}
 	a.settings = cloneSettings(s)
 	a.settingsError = ""
 	a.mu.Unlock()

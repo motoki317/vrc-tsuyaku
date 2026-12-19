@@ -42,9 +42,10 @@ func (s flowState) active() bool {
 }
 
 type flowRun struct {
-	cancel context.CancelFunc
-	done   chan struct{}
-	status flowState
+	partials *pipeline.Partials
+	cancel   context.CancelFunc
+	done     chan struct{}
+	status   flowState
 	// Use NaN for a missing dBFS reading because zero is a valid level.
 	level atomic.Uint64
 }
@@ -100,8 +101,9 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 		return err
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
-	run := &flowRun{cancel: cancel, done: make(chan struct{}), status: flowState{State: flowStarting}}
+	run := &flowRun{partials: a.flows[name].partials, cancel: cancel, done: make(chan struct{}), status: flowState{State: flowStarting}}
 	run.clearLevel()
+	run.partials.Configure(s.Flows.Partials(name))
 	a.flows[name] = run
 	a.mu.Unlock()
 	a.emit(name, kindState, string(flowStarting))
@@ -132,6 +134,8 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 				return a.settings.Flows.CutLevel(name)
 			}
 			stages.Meter = run.meter
+			stages.Partials = run.partials
+			stages.Priority = &a.priority
 			a.mu.Lock()
 			run.status = flowState{State: flowRunning}
 			a.mu.Unlock()
@@ -334,16 +338,20 @@ func (a *app) prepareModels(ctx context.Context, name config.Flow, s config.Sett
 			a.queueAddress = s.Chatbox.Address
 		}
 		stages.Send = a.queue.Send
+		stages.TryPartial = a.queue.TryPartial
 	}
 	stages.Source = a.source(name, s.Flows.Self.Microphone)
 	stages.Probability = silero.NewStream().Probability
 	stages.Recognize = func(ctx context.Context, samples []float32, settings pipeline.PhraseSettings) (string, error) {
 		return recognizer.Transcribe(ctx, samples, glossary.Words(settings.Terms))
 	}
-	var history translate.History
-	stages.Translate = func(ctx context.Context, phrase string, settings pipeline.PhraseSettings) (string, error) {
-		return a.translator.Translate(ctx, settings.SourceLang, settings.TargetLang, phrase, settings.Terms, &history)
+	bind := func(history *translate.History) pipeline.Translator {
+		return func(ctx context.Context, phrase string, settings pipeline.PhraseSettings) (string, error) {
+			return a.translator.Translate(ctx, settings.SourceLang, settings.TargetLang, phrase, settings.Terms, history)
+		}
 	}
+	stages.TranslatePartial = bind(nil)
+	stages.Translate = bind(new(translate.History))
 	return stages, nil
 }
 

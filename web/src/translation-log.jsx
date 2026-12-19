@@ -11,32 +11,53 @@ const delivery = {
   unfinished: ['circle-slash', 'state.unfinished'],
 };
 
+function lines(self, original, source, translation, target) {
+  const from = (
+    <p class={'line ' + (self ? 'primary' : 'secondary')} lang={langTag(source)}>
+      {original}
+    </p>
+  );
+  const to = (
+    <p class={'line ' + (self ? 'secondary' : 'primary')} lang={langTag(target)}>
+      {translation}
+    </p>
+  );
+  return self ? [from, to] : [to, from];
+}
+
+function draftLines(flow, draft) {
+  if (draft?.text) return lines(flow === 'self', draft.original, draft.sourceLang, draft.text, draft.targetLang);
+  return (
+    <>
+      {draft && (
+        <span class="line" lang={langTag(draft.sourceLang)}>
+          {draft.original}
+        </span>
+      )}
+      <span class="dots">
+        <i />
+        <i />
+        <i />
+      </span>
+    </>
+  );
+}
+
 function Phrase({ app, row, first, clock }) {
   const self = row.flow === 'self';
-  const lines = () => {
-    const original = (
-      <p class={'line ' + (self ? 'primary' : 'secondary')} lang={langTag(row.source)}>
-        {row.original}
-      </p>
-    );
-    const translation = (
-      <p class={'line ' + (self ? 'secondary' : 'primary')} lang={langTag(row.target)}>
-        {row.translation ??
-          (row.unfinished ? (
-            <span role="img" aria-label={app.t('state.unfinished')} class="unfinished">
-              <Icon name="circle-slash" />
-            </span>
-          ) : (
-            <span class="dots" role="img" aria-label={app.t('state.translating')}>
-              <i />
-              <i />
-              <i />
-            </span>
-          ))}
-      </p>
-    );
-    return self ? [original, translation] : [translation, original];
-  };
+  const translation = () =>
+    row.translation ??
+    (row.unfinished ? (
+      <span role="img" aria-label={app.t('state.unfinished')} class="unfinished">
+        <Icon name="circle-slash" />
+      </span>
+    ) : (
+      <span class="dots" role="img" aria-label={app.t('state.translating')}>
+        <i />
+        <i />
+        <i />
+      </span>
+    ));
   const deliveryText = () => {
     if (row.status === 'sent') return app.t('state.sent');
     return row.status === 'failed' ? app.t('state.notSent') : '';
@@ -55,7 +76,7 @@ function Phrase({ app, row, first, clock }) {
             <Icon name="skip-forward" extra="muted" />
           </span>
         ) : (
-          lines()
+          lines(self, row.original, row.source, translation(), row.target)
         )}
       </div>
       <span class="meta">
@@ -166,7 +187,12 @@ export function TranslationLog({ app }) {
               }
             </For>
           </ol>
-          <div id="ghosts" class="ghosts" aria-hidden="true" hidden={!log.empty()}>
+          <div
+            id="ghosts"
+            class="ghosts"
+            aria-hidden="true"
+            hidden={!log.empty() || !!log.drafts.self || !!log.drafts.world}
+          >
             <div class="ghost world">
               {avatar('users')}
               <span class="ghost-bubble" />
@@ -180,17 +206,11 @@ export function TranslationLog({ app }) {
             <div
               id={'dots-' + flow}
               class={'msg ' + flow + ' speaking' + (flow === 'world' && !world(rows.length - 1) ? ' first' : '')}
-              aria-hidden="true"
-              hidden={!log.speech[flow]}
+              aria-hidden={log.drafts[flow] ? undefined : 'true'}
+              hidden={!log.speech[flow] && !log.drafts[flow]}
             >
               {flow === 'world' && avatar('users')}
-              <div class="bubble">
-                <span class="dots">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              </div>
+              <div class="bubble">{draftLines(flow, log.drafts[flow])}</div>
             </div>
           ))}
         </div>

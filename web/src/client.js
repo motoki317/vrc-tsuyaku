@@ -233,6 +233,7 @@ export function createClient() {
   }
   function exited() {
     if (lifetime.signal.aborted) return;
+    log.clearDrafts();
     lifetime.abort();
     closeDialogs();
     setPhase('exited');
@@ -309,6 +310,10 @@ export function createClient() {
               await waitForExit();
               return;
             }
+            if (event.kind === 'partial') {
+              onEvent?.(event, liveSince);
+              continue;
+            }
             if (event.id <= lastID) continue;
             if (lastID && event.id !== lastID + 1) onGap?.();
             lastID = event.id;
@@ -324,6 +329,7 @@ export function createClient() {
         /* A closed stream and a failed request follow the same reconnect path. */
       }
       if (lifetime.signal.aborted) return;
+      log.clearDrafts();
       if (++failures === 3) return exited();
       setReconnecting(true);
       await sleep(2000);

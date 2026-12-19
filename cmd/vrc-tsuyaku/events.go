@@ -35,10 +35,11 @@ type event struct {
 
 // events keeps transcripts in memory only.
 type events struct {
-	mu      sync.Mutex
-	history []event
-	next    uint64
-	changed chan struct{}
+	mu       sync.Mutex
+	history  []event
+	partials map[config.Flow]event
+	next     uint64
+	changed  chan struct{}
 }
 
 func (b *events) publish(flow config.Flow, e pipeline.Event) {
@@ -51,12 +52,20 @@ func (b *events) publishEvent(e event) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.next++
-	e.ID, e.Time = b.next, time.Now()
-	b.history = append(b.history, e)
-	if len(b.history) > eventHistorySize {
-		copy(b.history, b.history[len(b.history)-eventHistorySize:])
-		b.history = b.history[:eventHistorySize]
+	e.Time = time.Now()
+	if e.Kind == pipeline.KindPartial {
+		if b.partials == nil {
+			b.partials = make(map[config.Flow]event)
+		}
+		b.partials[e.Flow] = e
+	} else {
+		b.next++
+		e.ID = b.next
+		b.history = append(b.history, e)
+		if len(b.history) > eventHistorySize {
+			copy(b.history, b.history[len(b.history)-eventHistorySize:])
+			b.history = b.history[:eventHistorySize]
+		}
 	}
 	if b.changed != nil {
 		close(b.changed)
@@ -64,7 +73,7 @@ func (b *events) publishEvent(e event) {
 	b.changed = make(chan struct{})
 }
 
-func (b *events) after(id uint64) ([]event, <-chan struct{}) {
+func (b *events) read(id uint64, seen map[config.Flow]event) ([]event, <-chan struct{}) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.changed == nil {
@@ -74,6 +83,15 @@ func (b *events) after(id uint64) ([]event, <-chan struct{}) {
 	for _, e := range b.history {
 		if e.ID > id {
 			result = append(result, e)
+		}
+	}
+	if len(result) > 0 && result[0].ID > id+1 {
+		clear(seen)
+	}
+	for flow, e := range b.partials {
+		if e != seen[flow] && (e.Original != "" || seen[flow].Original != "") {
+			result = append(result, e)
+			seen[flow] = e
 		}
 	}
 	return result, b.changed

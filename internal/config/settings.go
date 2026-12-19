@@ -66,6 +66,7 @@ type Flows struct {
 
 type SelfFlow struct {
 	Enabled    bool    `yaml:"enabled"`
+	Partials   bool    `yaml:"partials,omitempty"`
 	Microphone string  `yaml:"microphone"`
 	Spoken     string  `yaml:"spoken"`
 	Target     string  `yaml:"target"`
@@ -74,6 +75,7 @@ type SelfFlow struct {
 
 type WorldFlow struct {
 	Enabled  bool    `yaml:"enabled"`
+	Partials bool    `yaml:"partials,omitempty"`
 	Spoken   string  `yaml:"spoken"`
 	Target   string  `yaml:"target"`
 	CutLevel float64 `yaml:"cut_level,omitempty"`
@@ -99,6 +101,13 @@ func (f Flows) Languages(name Flow) (spoken, target string) {
 		return f.Self.Spoken, f.Self.Target
 	}
 	return f.World.Spoken, f.World.Target
+}
+
+func (f Flows) Partials(name Flow) bool {
+	if name == Self {
+		return f.Self.Partials
+	}
+	return f.World.Partials
 }
 
 func (f Flows) CutLevel(name Flow) float64 {

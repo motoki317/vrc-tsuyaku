@@ -63,7 +63,7 @@ func TestQueueSpacing(t *testing.T) {
 		t.Run(delay.String(), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				socket := &recordingSocket{delay: delay}
-				q := newQueue(socket)
+				q := NewQueue(socket)
 				defer q.Close()
 				for _, page := range []string{"first", "second", "third"} {
 					if err := q.Send(t.Context(), page); err != nil {
@@ -96,7 +96,7 @@ func TestQueueSpacing(t *testing.T) {
 func TestQueueConcurrentPages(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		socket := &recordingSocket{delay: 2 * time.Second}
-		q := newQueue(socket)
+		q := NewQueue(socket)
 		defer q.Close()
 		start := time.Now()
 		done := make(chan error, 3)
@@ -127,7 +127,7 @@ func TestQueueConcurrentPages(t *testing.T) {
 func TestQueueCancellation(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		socket := &recordingSocket{}
-		q := newQueue(socket)
+		q := NewQueue(socket)
 		defer q.Close()
 		if err := q.Send(t.Context(), "first"); err != nil {
 			t.Fatal(err)
@@ -168,7 +168,7 @@ func TestQueueCancellation(t *testing.T) {
 func TestQueueClose(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		socket := &recordingSocket{}
-		q := newQueue(socket)
+		q := NewQueue(socket)
 		if err := q.Send(t.Context(), "first"); err != nil {
 			t.Fatal(err)
 		}
@@ -200,7 +200,7 @@ func TestQueueCloseActiveWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		writer, reader := net.Pipe()
 		defer reader.Close()
-		q := newQueue(writer)
+		q := NewQueue(writer)
 		done := make(chan error, 1)
 		go func() { done <- q.Send(t.Context(), "blocked write") }()
 		synctest.Wait()
@@ -218,7 +218,7 @@ func TestQueueWriteErrors(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			wantErr := errors.New("write failed")
 			socket := &recordingSocket{}
-			q := newQueue(socket)
+			q := NewQueue(socket)
 			defer q.Close()
 			if err := q.Send(t.Context(), "first"); err != nil {
 				t.Fatal(err)
@@ -317,4 +317,68 @@ func TestQueueUDP(t *testing.T) {
 	if got := decodePacket(t, packet[:n]); got != want {
 		t.Fatalf("received %q, want %q", got, want)
 	}
+}
+
+func TestPartialDeadlines(t *testing.T) {
+	for _, delay := range []time.Duration{0, 200 * time.Millisecond, time.Second} {
+		synctest.Test(t, func(t *testing.T) {
+			socket := &recordingSocket{delay: delay, err: io.ErrShortWrite}
+			q := NewQueue(socket)
+			start := time.Now()
+			ctx := t.Context()
+			if retry, err := q.TryPartial(ctx, "failed"); !retry.IsZero() || !errors.Is(err, io.ErrShortWrite) || errcode.Of(err) != errcode.ChatboxSend {
+				t.Fatal(retry, err)
+			}
+			socket.delay, socket.err = 0, nil
+			time.Sleep(10 * time.Millisecond)
+			due := max(2*time.Second, delay+1500*time.Millisecond)
+			if retry, err := q.TryPartial(ctx, "early"); err != nil || retry.Sub(start) != due {
+				t.Fatal(retry.Sub(start), err)
+			}
+			if err := q.Send(ctx, "final"); err != nil {
+				t.Fatal(err)
+			}
+			if got := time.Since(start); got != delay+1500*time.Millisecond {
+				t.Fatal(got)
+			}
+			retry, err := q.TryPartial(ctx, "early")
+			if err != nil || time.Until(retry) != 1500*time.Millisecond {
+				t.Fatal(retry, err)
+			}
+			time.Sleep(time.Until(retry))
+			if retry, err := q.TryPartial(ctx, "ready"); err != nil || !retry.IsZero() {
+				t.Fatal(retry, err)
+			}
+			if err := q.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := q.TryPartial(ctx, "closed"); !errors.Is(err, net.ErrClosed) {
+				t.Fatal(err)
+			}
+			if writes, _ := socket.recorded(); len(writes) != 3 {
+				t.Fatal(writes)
+			}
+		})
+	}
+}
+
+func TestPartialNeverQueuesBehindFinal(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		socket := &recordingSocket{delay: time.Second}
+		q := NewQueue(socket)
+		defer q.Close()
+		start := time.Now()
+		done := make(chan error, 1)
+		go func() { done <- q.Send(t.Context(), "busy") }()
+		synctest.Wait()
+		if _, err := q.TryPartial(t.Context(), "draft"); err != nil || time.Since(start) != 0 {
+			t.Fatal(err, time.Since(start))
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if writes, _ := socket.recorded(); len(writes) != 1 {
+			t.Fatal(writes)
+		}
+	})
 }

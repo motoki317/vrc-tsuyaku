@@ -42,6 +42,7 @@
   "label.settingsSections": "設定の項目",
   "label.softwareUsed": "使用しているソフトウェア",
   "label.sourceCode": "ソースコード",
+  "label.partials": "認識の途中経過",
   "label.spoken": "{flow}：音声の言語",
   "label.target": "{flow}：翻訳先の言語",
   "label.thirdPartyNotices": "サードパーティー通知",
