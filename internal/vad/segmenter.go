@@ -50,6 +50,15 @@ type Segmenter struct {
 // Active includes the silence confirmation and continues across a forced cut.
 func (s *Segmenter) Active() bool { return s.active }
 
+// Prefix borrows the current audio until the phrase ends. Only append operations
+// touch the buffer during speech, so a consumer can copy it between windows.
+func (s *Segmenter) Prefix(minSamples int) []float32 {
+	if s.silence != 0 || len(s.phrase)-s.preRoll < minSamples {
+		return nil
+	}
+	return s.phrase
+}
+
 // Push consumes one window and its probability, returning a completed phrase or
 // nil. It rejects a window of the wrong size, non-finite audio, or a probability
 // outside [0,1], without changing state. The segmenter copies input audio,

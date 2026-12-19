@@ -24,7 +24,8 @@ type Kind string
 
 const (
 	// KindSpeech carries whether speech started or ended.
-	KindSpeech Kind = "speech"
+	KindSpeech  Kind = "speech"
+	KindPartial Kind = "partial"
 	// KindRecognized carries the recognized phrase after the glossary rewrites it.
 	KindRecognized Kind = "recognized"
 	// KindSkipped carries empty text for a phrase the waiting queue dropped.
@@ -97,6 +98,7 @@ type PhraseSettings struct {
 // Recognize receives the flow's terms in PhraseSettings.Terms.
 // Translate receives the terms used by Rewrite and the translator's source language.
 type Stages struct {
+	Partials    *Partials
 	Close       func()
 	Source      audio.Source
 	CutLevel    func() float64
@@ -131,6 +133,9 @@ func Run(ctx context.Context, s Stages) error {
 	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
+	if s.Partials == nil {
+		s.Partials = new(Partials)
+	}
 	phrases := &phraseQueue{ready: make(chan struct{}, 1)}
 	texts := make(chan result)
 	translations := make(chan result, 64)
@@ -185,13 +190,17 @@ func (q *phraseQueue) push(phrase []float32, dropOldest bool) {
 	}
 	q.waiting = append(q.waiting, phrase)
 	q.mu.Unlock()
+	q.wake()
+}
+
+func (q *phraseQueue) wake() {
 	select {
 	case q.ready <- struct{}{}:
 	default:
 	}
 }
 
-func (q *phraseQueue) take(ctx context.Context) ([]float32, int) {
+func (q *phraseQueue) take(ctx context.Context, partials *Partials) ([]float32, int, context.Context) {
 	for {
 		// Taking a phrase also claims the skips that precede it.
 		q.mu.Lock()
@@ -201,15 +210,19 @@ func (q *phraseQueue) take(ctx context.Context) ([]float32, int) {
 			skipped := q.skipped
 			q.skipped = 0
 			q.mu.Unlock()
-			return phrase, skipped
+			return phrase, skipped, nil
 		}
+		prefix, draft := partials.take()
 		q.mu.Unlock()
+		if draft != nil {
+			return prefix, 0, draft
+		}
 		select {
 		case <-ctx.Done():
-			return nil, 0
+			return nil, 0, nil
 		case _, ok := <-q.ready:
 			if !ok {
-				return nil, 0
+				return nil, 0, nil
 			}
 		}
 	}
@@ -218,7 +231,14 @@ func (q *phraseQueue) take(ctx context.Context) ([]float32, int) {
 func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Event)) error {
 	var segmenter vad.Segmenter
 	level := leveler{searching: true}
-	speech := func(text speechText) { emit(Event{Kind: KindSpeech, Text: string(text)}) }
+	speech := func(text speechText) {
+		if text == speechEnd {
+			s.Partials.end()
+		} else {
+			s.Partials.begin(ctx, emit)
+		}
+		emit(Event{Kind: KindSpeech, Text: string(text)})
+	}
 	defer func() {
 		if segmenter.Active() {
 			speech(speechEnd)
@@ -269,6 +289,9 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Even
 			speech(speechStart)
 		}
 		level.after(segmenter.Active(), p)
+		if !inputEnded && segmenter.Active() && s.Partials.offer(&segmenter) {
+			phrases.wake()
+		}
 		publish(phrase)
 		return nil
 	}
@@ -314,7 +337,7 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 	defer close(texts)
 	followsSkip := false
 	for {
-		phrase, skipped := phrases.take(ctx)
+		phrase, skipped, draft := phrases.take(ctx, s.Partials)
 		if err := ctx.Err(); err != nil {
 			return context.Cause(ctx)
 		}
@@ -327,16 +350,32 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 		followsSkip = followsSkip || skipped > 0
 		settings := s.Settings()
 		source, target := settings.SourceLang, settings.TargetLang
-		text, err := s.Recognize(ctx, phrase, settings)
-		if err != nil {
+		call := ctx
+		if draft != nil {
+			amplifyPhrase(phrase)
+			if !s.Partials.start(draft) {
+				continue
+			}
+			call = draft
+		}
+		text, err := s.Recognize(call, phrase, settings)
+		if err != nil && draft == nil {
 			return err
 		}
 		// A recognizer writes text for sound that is not speech, such as "――" for a breath.
 		// Text without a letter or digit holds nothing to translate.
-		if !strings.ContainsFunc(text, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
+		if err == nil && strings.ContainsFunc(text, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
+			text, settings.Terms = glossary.Rewrite(text, settings.Terms)
+		} else {
+			text = ""
+		}
+		if draft != nil {
+			s.Partials.publish(draft, text, settings)
 			continue
 		}
-		text, settings.Terms = glossary.Rewrite(text, settings.Terms)
+		if text == "" {
+			continue
+		}
 		id := nextPhraseID.Add(1)
 		emit(Event{PhraseID: id, Kind: KindRecognized, Text: text, SourceLang: source, TargetLang: target})
 		select {
