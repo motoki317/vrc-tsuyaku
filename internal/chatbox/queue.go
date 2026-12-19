@@ -14,18 +14,22 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 )
 
-const PageInterval = 1500 * time.Millisecond
+const (
+	PageInterval    = 1500 * time.Millisecond
+	PartialInterval = 2 * time.Second
+)
 
 // Queue sends messages to one UDP destination.
 // Keep one Queue while its caller stops and restarts sending so writes stay
 // 1.5 s apart for VRChat's spam timeout.
 type Queue struct {
-	conn      io.WriteCloser
-	turn      chan struct{}
-	closed    chan struct{}
-	next      time.Time
-	closeOnce sync.Once
-	closeErr  error
+	conn        io.WriteCloser
+	turn        chan struct{}
+	closed      chan struct{}
+	next        time.Time
+	nextPartial time.Time
+	closeOnce   sync.Once
+	closeErr    error
 }
 
 // New opens a UDP socket for a numeric IP:port with a nonzero port.
@@ -39,7 +43,7 @@ func New(address string) (*Queue, error) {
 	if err != nil {
 		return nil, errcode.With(errcode.ChatboxSend, fmt.Errorf("open chatbox socket: %w", err))
 	}
-	return newQueue(conn), nil
+	return NewQueue(conn), nil
 }
 
 // ParseAddress validates a numeric IP:port with a nonzero port without opening a socket.
@@ -54,57 +58,88 @@ func ParseAddress(address string) (netip.AddrPort, error) {
 	return addr, nil
 }
 
-func newQueue(conn io.WriteCloser) *Queue {
+func NewQueue(conn io.WriteCloser) *Queue {
 	return &Queue{conn: conn, turn: make(chan struct{}, 1), closed: make(chan struct{})}
 }
 
-// Send writes one rendered page, at least 1.5 seconds after the previous Send's write attempt finished.
+// Send writes one rendered page, at least 1.5 seconds after the previous write attempt finished.
 // Concurrent calls cannot overlap writes.
 // Cancellation stops a pending page, including while waiting behind another Send.
 // Cancellation cannot interrupt an active UDP write, but Close can. Send leaves retries to the caller.
 // A successful UDP write confirms only that the OS took the packet.
-func (q *Queue) Send(ctx context.Context, page string) (err error) {
+func (q *Queue) Send(ctx context.Context, page string) error {
+	_, err := q.send(ctx, page, false)
+	return err
+}
+
+// TryPartial drops the page if another call holds the turn. When cooldown has
+// not elapsed, it returns the earliest retry time so the caller can retry later
+// if the revision is still current.
+func (q *Queue) TryPartial(ctx context.Context, page string) (time.Time, error) {
+	return q.send(ctx, page, true)
+}
+
+func (q *Queue) send(ctx context.Context, page string, partial bool) (retry time.Time, err error) {
 	defer func() {
 		if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			err = errcode.With(errcode.ChatboxSend, err)
 		}
 	}()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-q.closed:
-		return net.ErrClosed
-	case q.turn <- struct{}{}:
+	if partial {
+		select {
+		case q.turn <- struct{}{}:
+		default:
+			return time.Time{}, nil
+		}
+	} else {
+		select {
+		case <-ctx.Done():
+			return time.Time{}, ctx.Err()
+		case <-q.closed:
+			return time.Time{}, net.ErrClosed
+		case q.turn <- struct{}{}:
+		}
 	}
 	defer func() { <-q.turn }()
 	if err := q.check(ctx); err != nil {
-		return err
+		return time.Time{}, err
 	}
-	if delay := time.Until(q.next); delay > 0 {
+	if partial {
+		due := q.next
+		if q.nextPartial.After(due) {
+			due = q.nextPartial
+		}
+		if time.Now().Before(due) {
+			return due, nil
+		}
+	} else if delay := time.Until(q.next); delay > 0 {
 		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return ctx.Err()
+			return time.Time{}, ctx.Err()
 		case <-q.closed:
 			timer.Stop()
-			return net.ErrClosed
+			return time.Time{}, net.ErrClosed
 		case <-timer.C:
 		}
 	}
-	if err := q.check(ctx); err != nil {
-		return err
-	}
 	packet := encodePage(page)
+	if err := q.check(ctx); err != nil {
+		return time.Time{}, err
+	}
+	if partial {
+		q.nextPartial = time.Now().Add(PartialInterval)
+	}
 	n, err := q.conn.Write(packet)
 	q.next = time.Now().Add(PageInterval)
 	if err == nil && n != len(packet) {
 		err = io.ErrShortWrite
 	}
 	if err != nil {
-		return fmt.Errorf("send chatbox page: %w", err)
+		return time.Time{}, fmt.Errorf("send chatbox page: %w", err)
 	}
-	return nil
+	return time.Time{}, nil
 }
 
 func (q *Queue) check(ctx context.Context) error {
