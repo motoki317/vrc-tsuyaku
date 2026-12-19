@@ -82,6 +82,13 @@ type PhraseSettings struct {
 	Terms       []glossary.Term
 }
 
+func (s PhraseSettings) forTranslation() PhraseSettings {
+	s.SourceLang = catalog.TranslatorSource(s.SourceLang)
+	return s
+}
+
+type Translator func(context.Context, string, PhraseSettings) (string, error)
+
 // Stages supplies the operations for one Run.
 // Send is optional and writes one rendered page. Run emits a page event after
 // each successful write and a sent event after all of a phrase's pages succeed.
@@ -98,17 +105,19 @@ type PhraseSettings struct {
 // Recognize receives the flow's terms in PhraseSettings.Terms.
 // Translate receives the terms used by Rewrite and the translator's source language.
 type Stages struct {
-	Partials    *Partials
-	Close       func()
-	Source      audio.Source
-	CutLevel    func() float64
-	Meter       func(level float64)
-	Probability func(context.Context, []float32) (float32, error)
-	Recognize   func(context.Context, []float32, PhraseSettings) (string, error)
-	Settings    func() PhraseSettings
-	Translate   func(context.Context, string, PhraseSettings) (string, error)
-	Send        func(ctx context.Context, page string) error
-	Emit        func(Event)
+	Priority         *Priority
+	Partials         *Partials
+	Close            func()
+	Source           audio.Source
+	CutLevel         func() float64
+	Meter            func(level float64)
+	Probability      func(context.Context, []float32) (float32, error)
+	Recognize        func(context.Context, []float32, PhraseSettings) (string, error)
+	Settings         func() PhraseSettings
+	Translate        Translator
+	TranslatePartial Translator
+	Send             func(ctx context.Context, page string) error
+	Emit             func(Event)
 }
 
 // Run recognizes waiting phrases in order. Up to 64 translated phrases can wait
@@ -136,7 +145,11 @@ func Run(ctx context.Context, s Stages) error {
 	if s.Partials == nil {
 		s.Partials = new(Partials)
 	}
-	phrases := &phraseQueue{ready: make(chan struct{}, 1)}
+	if s.Priority == nil {
+		s.Priority = new(Priority)
+	}
+	defer s.Priority.release(s.Partials, true)
+	phrases := &phraseQueue{priority: s.Priority, flow: s.Partials, ready: make(chan struct{}, 1)}
 	texts := make(chan result)
 	translations := make(chan result, 64)
 	emit := func(e Event) {
@@ -156,7 +169,21 @@ func Run(ctx context.Context, s Stages) error {
 		defer close(phrases.ready)
 		return segment(ctx, s, phrases, emit)
 	})
-	start(func() error { return recognize(ctx, s, phrases, texts, emit) })
+	var drafts chan revision
+	if s.TranslatePartial != nil {
+		drafts = make(chan revision, 1)
+		wg.Go(func() {
+			for r := range drafts {
+				s.translateDraft(r)
+			}
+		})
+	}
+	start(func() error {
+		if drafts != nil {
+			defer close(drafts)
+		}
+		return recognize(ctx, s, phrases, texts, drafts, emit)
+	})
 	start(func() error { return translate(ctx, s, texts, translations, emit) })
 	start(func() error { return show(ctx, s, translations, emit) })
 	wg.Wait()
@@ -176,10 +203,12 @@ type result struct {
 const maxWaitingPhrases = 2
 
 type phraseQueue struct {
-	mu      sync.Mutex
-	waiting [][]float32
-	skipped int
-	ready   chan struct{}
+	priority *Priority
+	flow     *Partials
+	mu       sync.Mutex
+	waiting  [][]float32
+	skipped  int
+	ready    chan struct{}
 }
 
 func (q *phraseQueue) push(phrase []float32, dropOldest bool) {
@@ -187,6 +216,8 @@ func (q *phraseQueue) push(phrase []float32, dropOldest bool) {
 	if dropOldest && len(q.waiting) == maxWaitingPhrases {
 		q.waiting = slices.Delete(q.waiting, 0, 1)
 		q.skipped++
+	} else {
+		q.priority.reserve(q.flow)
 	}
 	q.waiting = append(q.waiting, phrase)
 	q.mu.Unlock()
@@ -200,7 +231,7 @@ func (q *phraseQueue) wake() {
 	}
 }
 
-func (q *phraseQueue) take(ctx context.Context, partials *Partials) ([]float32, int, context.Context) {
+func (q *phraseQueue) take(ctx context.Context) ([]float32, int, context.Context) {
 	for {
 		// Taking a phrase also claims the skips that precede it.
 		q.mu.Lock()
@@ -212,7 +243,7 @@ func (q *phraseQueue) take(ctx context.Context, partials *Partials) ([]float32, 
 			q.mu.Unlock()
 			return phrase, skipped, nil
 		}
-		prefix, draft := partials.take()
+		prefix, draft, idle := q.flow.take(q.priority)
 		q.mu.Unlock()
 		if draft != nil {
 			return prefix, 0, draft
@@ -220,6 +251,7 @@ func (q *phraseQueue) take(ctx context.Context, partials *Partials) ([]float32, 
 		select {
 		case <-ctx.Done():
 			return nil, 0, nil
+		case <-idle:
 		case _, ok := <-q.ready:
 			if !ok {
 				return nil, 0, nil
@@ -333,12 +365,15 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Even
 // recognize reads audio phrases and snapshots settings for each phrase.
 // For transcripts with a letter or digit, it emits a recognized event and sends the rewritten transcript with its settings.
 // It closes texts when input ends or the stage returns an error.
-func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<- result, emit func(Event)) error {
+func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<- result, drafts chan revision, emit func(Event)) error {
 	defer close(texts)
 	followsSkip := false
 	for {
-		phrase, skipped, draft := phrases.take(ctx, s.Partials)
-		if err := ctx.Err(); err != nil {
+		phrase, skipped, draft := phrases.take(ctx)
+		if ctx.Err() != nil {
+			if draft != nil {
+				s.Priority.finish(draft)
+			}
 			return context.Cause(ctx)
 		}
 		if phrase == nil {
@@ -354,6 +389,7 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 		if draft != nil {
 			amplifyPhrase(phrase)
 			if !s.Partials.start(draft) {
+				s.Priority.finish(draft)
 				continue
 			}
 			call = draft
@@ -370,10 +406,12 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 			text = ""
 		}
 		if draft != nil {
-			s.Partials.publish(draft, text, settings)
+			s.Partials.publish(draft, text, settings, drafts)
+			s.Priority.finish(draft)
 			continue
 		}
 		if text == "" {
+			s.Priority.release(s.Partials, false)
 			continue
 		}
 		id := nextPhraseID.Add(1)
@@ -392,9 +430,8 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 func translate(ctx context.Context, s Stages, texts <-chan result, translations chan<- result, emit func(Event)) error {
 	defer close(translations)
 	for r := range texts {
-		settings := r.settings
-		settings.SourceLang = catalog.TranslatorSource(settings.SourceLang)
-		translated, err := s.Translate(ctx, r.original, settings)
+		translated, err := s.Translate(ctx, r.original, r.settings.forTranslation())
+		s.Priority.release(s.Partials, false)
 		if err != nil {
 			return err
 		}

@@ -135,6 +135,7 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 			}
 			stages.Meter = run.meter
 			stages.Partials = run.partials
+			stages.Priority = &a.priority
 			a.mu.Lock()
 			run.status = flowState{State: flowRunning}
 			a.mu.Unlock()
@@ -343,10 +344,13 @@ func (a *app) prepareModels(ctx context.Context, name config.Flow, s config.Sett
 	stages.Recognize = func(ctx context.Context, samples []float32, settings pipeline.PhraseSettings) (string, error) {
 		return recognizer.Transcribe(ctx, samples, glossary.Words(settings.Terms))
 	}
-	var history translate.History
-	stages.Translate = func(ctx context.Context, phrase string, settings pipeline.PhraseSettings) (string, error) {
-		return a.translator.Translate(ctx, settings.SourceLang, settings.TargetLang, phrase, settings.Terms, &history)
+	bind := func(history *translate.History) pipeline.Translator {
+		return func(ctx context.Context, phrase string, settings pipeline.PhraseSettings) (string, error) {
+			return a.translator.Translate(ctx, settings.SourceLang, settings.TargetLang, phrase, settings.Terms, history)
+		}
 	}
+	stages.TranslatePartial = bind(nil)
+	stages.Translate = bind(new(translate.History))
 	return stages, nil
 }
 

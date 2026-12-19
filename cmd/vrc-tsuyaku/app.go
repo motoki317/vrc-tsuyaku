@@ -61,6 +61,7 @@ type app struct {
 	modelTurn    chan struct{}
 	engine       *asr.Engine
 	translator   *translate.Supervisor
+	priority     pipeline.Priority
 	queue        *chatbox.Queue
 	queueAddress string
 	source       func(flowName config.Flow, microphoneID string) audio.Source

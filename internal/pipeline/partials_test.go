@@ -25,17 +25,17 @@ func TestJapaneseDraftsLeaveFinalIntact(t *testing.T) {
 				return 0, nil
 			}
 			settings := s.Settings()
-			settings.Terms = []glossary.Term{{Source: "桔梗", Reading: "ききょう", Target: "Kikyo"}}
+			settings.Terms = []glossary.Term{{Source: "桔梗", Reading: "ききょう", Target: "Kikyo"}, {Source: "other", Target: "unused"}}
 			s.Settings = func() PhraseSettings { return settings }
 			var calls []int
 			var drafts []string
 			var translated []string
 			s.Emit = func(e Event) {
 				if e.Kind == KindPartial {
-					if e.PhraseID != 0 || e.Text != "" || (e.Original != "" && e.SourceLang != "ja") {
+					if e.PhraseID != 0 || (e.Original != "" && e.SourceLang != "ja") {
 						t.Errorf("unexpected partial: %+v", e)
 					}
-					drafts = append(drafts, e.Original)
+					drafts = append(drafts, e.Original+e.Text)
 				}
 			}
 			s.Recognize = func(_ context.Context, x []float32, ps PhraseSettings) (string, error) {
@@ -55,6 +55,12 @@ func TestJapaneseDraftsLeaveFinalIntact(t *testing.T) {
 					return "ききょう", nil
 				}
 				return "ききょうで", nil
+			}
+			s.TranslatePartial = func(_ context.Context, text string, ps PhraseSettings) (string, error) {
+				if !enabled || !slices.Equal(ps.Terms, settings.Terms[:1]) {
+					t.Errorf("unexpected draft %s: %+v", text, ps)
+				}
+				return "Kikyo", nil
 			}
 			s.Translate = func(_ context.Context, text string, _ PhraseSettings) (string, error) {
 				translated = append(translated, text)
@@ -91,7 +97,7 @@ func TestJapaneseDraftsLeaveFinalIntact(t *testing.T) {
 			want := []int{4800 + 142*512}
 			if enabled {
 				want = append([]int{4800 + 63*512, 4800 + 126*512}, want...)
-				if !slices.Equal(drafts, []string{"桔梗", "桔梗で", ""}) {
+				if !slices.Equal(drafts, []string{"桔梗", "桔梗Kikyo", "桔梗で", "桔梗でKikyo", ""}) {
 					t.Fatal(drafts)
 				}
 			} else if len(drafts) > 0 {
@@ -223,6 +229,181 @@ func TestRestartKeepsDraftClockNotText(t *testing.T) {
 		}
 		if !slices.Equal(drafts, []string{"text", "", "text", ""}) {
 			t.Fatal(drafts)
+		}
+	})
+}
+
+func TestTranslationFollowsOnlyCurrentDraft(t *testing.T) {
+	for _, reason := range []string{"newer", "endpoint", "disable", "settings"} {
+		t.Run(reason, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := fakeStages()
+				s.Partials = new(Partials)
+				s.Partials.Configure(true)
+				settings := s.Settings()
+				settings.SourceLang, settings.TargetLang = "en", "ja"
+				s.Settings = func() PhraseSettings { return settings }
+				var log eventLog
+				s.Emit = log.emit
+				n := 0
+				s.Recognize = func(_ context.Context, x []float32, _ PhraseSettings) (string, error) {
+					if x[len(x)-1] == 0 {
+						return "one two three four", nil
+					}
+					n++
+					return []string{"one", "one two", "one two three"}[n-1], nil
+				}
+				release := make(chan struct{})
+				var calls []string
+				s.TranslatePartial = func(ctx context.Context, text string, ps PhraseSettings) (string, error) {
+					if ps.SourceLang != "en" || ps.TargetLang != "ja" {
+						t.Errorf("draft languages: %+v", ps)
+					}
+					calls = append(calls, text)
+					if text == "one" {
+						<-release
+						if ctx.Err() == nil {
+							t.Error("obsolete translation still active")
+						}
+						return "一", nil
+					}
+					return "一二三", nil
+				}
+				s.Source = sourceFunc(func(_ context.Context, consume func([]float32) error) error {
+					step := func(voice, silence int) {
+						if err := consume(phraseAudio(voice*512, silence*512)); err != nil {
+							t.Error(err)
+						}
+						synctest.Wait()
+					}
+					step(63, 0)
+					switch reason {
+					case "newer":
+						for range 2 {
+							time.Sleep(2 * time.Second)
+							step(63, 0)
+						}
+					case "endpoint":
+						step(0, 16)
+						if len(log.ofKind("translated")) != 1 {
+							t.Error("final waited for draft")
+						}
+					case "disable":
+						s.Partials.Configure(false)
+					case "settings":
+						s.Partials.Configure(true)
+					}
+					close(release)
+					synctest.Wait()
+					if reason != "endpoint" {
+						step(0, 16)
+					}
+					return nil
+				})
+				if err := Run(t.Context(), s); err != nil {
+					t.Fatal(err)
+				}
+				want := []string{"one"}
+				snapshots := []string{"one:", ":"}
+				if reason == "newer" {
+					want = append(want, "one two three")
+					snapshots = []string{"one:", "one two:", "one two three:", "one two three:一二三", ":"}
+				}
+				var got []string
+				for _, e := range log.ofKind("partial") {
+					got = append(got, e.Original+":"+e.Text)
+					if e.PhraseID != 0 || (e.Original != "" && (e.SourceLang != "en" || e.TargetLang != "ja")) {
+						t.Errorf("draft: %+v", e)
+					}
+				}
+				if !slices.Equal(got, snapshots) || !slices.Equal(calls, want) {
+					t.Fatalf("drafts %v calls %v", got, calls)
+				}
+				if finals := log.ofKind("translated"); len(finals) != 1 || finals[0].Text != "translated one two three four" {
+					t.Fatal(finals)
+				}
+			})
+		})
+	}
+}
+
+func TestFinalOnlyFlowPreemptsBothDraftStages(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		priority := new(Priority)
+		s := fakeStages()
+		s.Priority = priority
+		s.Partials = new(Partials)
+		s.Partials.Configure(true)
+		var log eventLog
+		s.Emit = log.emit
+		var asr, mt context.Context
+		var starts []int
+		s.Recognize = func(ctx context.Context, x []float32, _ PhraseSettings) (string, error) {
+			starts = append(starts, len(x)/512)
+			if len(starts) == 2 {
+				asr = ctx
+				<-ctx.Done()
+				return "late", nil
+			}
+			return "桔梗", nil
+		}
+		s.TranslatePartial = func(ctx context.Context, text string, ps PhraseSettings) (string, error) {
+			if ps.SourceLang != "ja" || ps.TargetLang != "en" || text != "桔梗" {
+				t.Errorf("draft %s %+v", text, ps)
+			}
+			if mt == nil {
+				mt = ctx
+				<-ctx.Done()
+				return "late", nil
+			}
+			return "Kikyo", nil
+		}
+		s.Source = sourceFunc(func(ctx context.Context, consume func([]float32) error) error {
+			step := func(n int) {
+				if err := consume(phraseAudio(n*512, 0)); err != nil {
+					t.Error(err)
+				}
+				synctest.Wait()
+			}
+			step(63)
+			step(62)
+			time.Sleep(2 * time.Second)
+			step(1)
+			other := fakeStages()
+			other.Priority = priority
+			other.Source = fakeSource(1, synctest.Wait)
+			other.Recognize = func(context.Context, []float32, PhraseSettings) (string, error) {
+				if asr == nil || mt == nil || asr.Err() == nil || mt.Err() == nil {
+					t.Error("drafts not preempted before final recognition")
+				}
+				return "final", nil
+			}
+			release := make(chan struct{})
+			other.Translate = func(context.Context, string, PhraseSettings) (string, error) { <-release; return "done", nil }
+			done := make(chan error, 1)
+			go func() { done <- Run(ctx, other) }()
+			synctest.Wait()
+			time.Sleep(2 * time.Second)
+			step(63)
+			step(1)
+			if len(starts) != 2 || len(log.ofKind("partial")) != 1 {
+				t.Error("draft ran during final")
+			}
+			close(release)
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+			synctest.Wait()
+			if !slices.Equal(starts, []int{63, 126, 190}) {
+				t.Error(starts)
+			}
+			if drafts := log.ofKind("partial"); len(drafts) != 2 || drafts[1].Text != "Kikyo" {
+				t.Error(drafts)
+			}
+			return nil
+		})
+		if err := Run(t.Context(), s); err != nil {
+			t.Fatal(err)
 		}
 	})
 }
