@@ -143,7 +143,8 @@ main[inert], .topbar [inert] { opacity: 0.5; }
 .plan-rows { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .plan-row { padding: 14px 16px; container-type: inline-size; }
 .plan-row + .plan-row { border-top: 1px solid var(--line); }
-.plan-head { display: flex; align-items: center; gap: 10px; }
+.plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.partials { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 0; background: transparent; border: none; font-size: 0.9em; }
 .row-label { font-weight: 700; }
 .chain { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 8px; }
 .chain > .select { width: 100%; min-width: 0; }
@@ -216,12 +217,12 @@ option, optgroup { background: var(--surface); color: var(--fg); }
   background: var(--outline); display: grid; place-items: center; transition: left 0.15s, width 0.15s, height 0.15s, margin 0.15s;
 }
 .thumb .icon { display: none; width: 16px; height: 16px; }
-.fc.checked .track { border-color: var(--fg); background: var(--fg); }
+.fc.checked .track, .partials[aria-checked="true"] .track { border-color: var(--fg); background: var(--fg); }
 .fc.checked[data-flow="self"] .track { border-color: var(--self); background: var(--self); }
-.fc.checked .thumb { left: 22px; width: 24px; height: 24px; margin-top: -12px; background: var(--on-track); color: var(--fg); }
+.fc.checked .thumb, .partials[aria-checked="true"] .thumb { left: 22px; width: 24px; height: 24px; margin-top: -12px; background: var(--on-track); color: var(--fg); }
 .fc.checked[data-flow="self"] .thumb { color: var(--self); }
 .fc.checked[data-kind="error"] .thumb { color: var(--error); }
-.fc.checked .thumb .icon { display: block; }
+.fc.checked .thumb .icon, .partials[aria-checked="true"] .thumb .icon { display: block; }
 .fc[data-kind="starting"] .thumb .icon { animation: spin 1s linear infinite; }
 /* The card-colored gap distinguishes the error and next-action rings from the switch track. */
 .fc[data-kind="error"] .track { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--error); }
@@ -330,6 +331,8 @@ option, optgroup { background: var(--surface); color: var(--fg); }
 .dots i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes dot { 30% { opacity: 1; } 60% { opacity: 0.35; } }
 .speaking .bubble { padding: 10px 16px; }
+.speaking .line { margin-right: 8px; }
+.speaking .bubble:has(.line) { border: 1px dashed currentColor; }
 .pill { display: flex; justify-content: center; }
 .pill-body {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 14px;

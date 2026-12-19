@@ -166,7 +166,12 @@ export function TranslationLog({ app }) {
               }
             </For>
           </ol>
-          <div id="ghosts" class="ghosts" aria-hidden="true" hidden={!log.empty()}>
+          <div
+            id="ghosts"
+            class="ghosts"
+            aria-hidden="true"
+            hidden={!log.empty() || !!log.drafts.self || !!log.drafts.world}
+          >
             <div class="ghost world">
               {avatar('users')}
               <span class="ghost-bubble" />
@@ -180,11 +185,16 @@ export function TranslationLog({ app }) {
             <div
               id={'dots-' + flow}
               class={'msg ' + flow + ' speaking' + (flow === 'world' && !world(rows.length - 1) ? ' first' : '')}
-              aria-hidden="true"
-              hidden={!log.speech[flow]}
+              aria-hidden={log.drafts[flow] ? undefined : 'true'}
+              hidden={!log.speech[flow] && !log.drafts[flow]}
             >
               {flow === 'world' && avatar('users')}
               <div class="bubble">
+                {log.drafts[flow] && (
+                  <span class="line" lang={langTag(log.drafts[flow].sourceLang)}>
+                    {log.drafts[flow].original}
+                  </span>
+                )}
                 <span class="dots">
                   <i />
                   <i />

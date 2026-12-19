@@ -59,14 +59,21 @@ afterEach(() => {
 test.each([
   ['setup', '#screen-setup'],
   ['settings', '#sub-models'],
-])('%s language rows have only swap buttons and no download controls or errors', (screen, container) => {
+])('%s language rows offer independent drafts without download controls', async (screen, container) => {
   app.setScreen(screen);
   flush();
   const rows = find(container + ' .plan-rows');
   expect(rows.querySelector('.fc, .fc-error')).toBeNull();
-  const buttons = [...rows.querySelectorAll('button')];
+  const buttons = [...rows.querySelectorAll('button:not([role=switch])')];
   expect(buttons).toHaveLength(2);
   expect(buttons.every(button => button.matches('.swap'))).toBe(true);
+  const switches = [...rows.querySelectorAll('[role=switch]')];
+  const checked = () => switches.map(button => button.getAttribute('aria-checked'));
+  expect(checked()).toEqual(['false', 'false']);
+  switches[1].click();
+  await settle();
+  expect(checked()).toEqual(['false', 'true']);
+  expect(JSON.parse(request.mock.calls[0][1].body).Flows.World.Partials).toBe(true);
 });
 
 test('a manual swap absorbs the pending input and an older answer leaves the next edit showing', async () => {

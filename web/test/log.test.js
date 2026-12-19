@@ -340,3 +340,57 @@ test('a translation and an identical skip burst announce together', async () => 
   flush();
   expect(app.announcement()).toBe("Others' voices: Hello\nOthers' voices: Skipped");
 });
+
+test('drafts replace speech dots without logging, announcing or acquiring delivery status', async () => {
+  const unmount = renderLog();
+  try {
+    log.follow(false);
+    emit('partial', undefined, { original: '今日', sourceLang: 'ja' });
+    flush();
+    expect(document.querySelector('#ghosts').hidden).toBe(true);
+    expect(document.querySelector('#dots-self .line').textContent).toBe('今日');
+    emit('partial', undefined, { original: '今日は', sourceLang: 'ja' });
+    emit('partial', undefined, { flow: 'world', original: '別' });
+    await vi.advanceTimersByTimeAsync(100);
+    flush();
+    expect(document.querySelector('#dots-self').textContent).toBe('今日は');
+    expect(document.querySelector('.speaking .delivery')).toBeNull();
+    expect(log.rows).toHaveLength(0);
+    expect(log.unread()).toBe(0);
+    expect(app.announcement()).toBe('');
+    emit('partial', undefined, {});
+    flush();
+    expect(document.querySelector('#dots-self .line')).toBeNull();
+    expect(document.querySelector('#dots-world .line').textContent).toBe('別');
+  } finally {
+    unmount();
+  }
+});
+
+test('a dropped stream and a replay gap clear drafts without losing the event cursor', async () => {
+  const first = stream(),
+    second = stream();
+  const streams = [first, second];
+  vi.stubGlobal('fetch', url =>
+    url === '/api/events' ? streams.shift().response : url === '/' ? Promise.reject() : response(fixture()),
+  );
+  const listening = app.listen(log.event, log.closePending);
+  await settle();
+  const draft = '{"kind":"partial","id":0,"flow":"self","original":"今"}\n';
+  first.send('{"id":1,"kind":"recognized","flow":"self","phraseId":1}\n' + draft);
+  await settle();
+  expect(log.drafts.self.original).toBe('今');
+  first.fail();
+  await settle();
+  expect(log.drafts.self).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(2000);
+  await settle();
+  second.send(draft + '{"id":2,"kind":"recognized","flow":"self","phraseId":2}\n');
+  await settle();
+  expect(log.drafts.self.original).toBe('今');
+  second.send('{"id":4,"kind":"recognized","flow":"world","phraseId":3}\n');
+  await settle();
+  expect(log.drafts.self).toBeUndefined();
+  second.send('{"kind":"exit"}\n');
+  await listening;
+});
