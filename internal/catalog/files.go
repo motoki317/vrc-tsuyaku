@@ -1,24 +1,17 @@
 package catalog
 
-import (
-	"path/filepath"
-	"runtime"
-)
+import "runtime"
 
 // HaasFiles names the local files consumed by a Haas recognizer.
 type HaasFiles struct {
-	Features, Encoder, Decoder, Joint, Vocabulary string
+	Window, Filterbank, Encoder, Decoder, Joint, Vocabulary string
 }
 
 // HaasBundle names files under the directory from download.Manager.Directory.
-// Use true for the downloadable int8 encoder or false for the fp32 parity reference.
-func HaasBundle(dir string, int8Encoder bool) HaasFiles {
-	encoder := filepath.Join(dir, artifacts[Haas].referenceEncoder)
-	if int8Encoder {
-		encoder = modelPath(Haas, dir, "encoder")
-	}
+func HaasBundle(dir string) HaasFiles {
 	return HaasFiles{
-		Features: modelPath(Haas, dir, "features"), Encoder: encoder,
+		Window: modelPath(Haas, dir, "window"), Filterbank: modelPath(Haas, dir, "filterbank"),
+		Encoder: modelPath(Haas, dir, "encoder"),
 		Decoder: modelPath(Haas, dir, "decoder"), Joint: modelPath(Haas, dir, "joint"),
 		Vocabulary: modelPath(Haas, dir, "vocabulary"),
 	}

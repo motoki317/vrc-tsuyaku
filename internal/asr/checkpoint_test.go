@@ -19,7 +19,7 @@ func TestDecoderCheckpoints(t *testing.T) {
 	t.Cleanup(e.Close)
 	for _, model := range []string{"haas", "parakeet"} {
 		t.Run(model, func(t *testing.T) {
-			names := []string{"conv_state_out", "rec_state_out", "dec_out"}
+			names := []string{"next_decoder_state", "decoder_projected"}
 			if model == "parakeet" {
 				names = []string{"output_states_1", "output_states_2"}
 			}

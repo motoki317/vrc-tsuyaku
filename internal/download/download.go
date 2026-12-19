@@ -22,7 +22,7 @@ import (
 var ErrLicenseRequired = errors.New("license acceptance required")
 
 // ErrCleanup means the installation is active but cleanup failed. The error
-// names the remaining backup or staging directory.
+// names the remaining directory.
 var ErrCleanup = errors.New("artifact installed but cleanup failed")
 
 // Phase is the stage reported in a download progress snapshot.
@@ -108,6 +108,10 @@ func (m *Manager) Remove(id, goos string) error {
 	if _, err := catalog.Lookup(id, goos); err != nil {
 		return err
 	}
+	return m.remove(id)
+}
+
+func (m *Manager) remove(id string) error {
 	data, err := os.OpenRoot(m.dataDir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -231,6 +235,7 @@ func (m *Manager) install(ctx context.Context, a catalog.Artifact, notify func(P
 		return err
 	}
 	committed = true
+	err = errors.Join(err, m.retirePrevious(a.ID))
 	if notify != nil {
 		var total int64
 		for _, s := range a.Sources {
@@ -272,7 +277,8 @@ func publish(root *os.Root, stage, id string) error {
 // can take seconds, so cache the startup result for the UI and flow starts.
 // A nil Download result already establishes the installed state without another hash check.
 // CheckInstalled returns false for missing or corrupt files and for Linux
-// executables without execute permission. It reports I/O and cancellation errors.
+// executables without execute permission. After verification it also retires the previous
+// Haas installation. A cleanup failure returns true and ErrCleanup.
 func (m *Manager) CheckInstalled(ctx context.Context, id, goos string) (bool, error) {
 	a, err := catalog.Lookup(id, goos)
 	if err != nil {
@@ -334,5 +340,24 @@ func (m *Manager) check(ctx context.Context, a catalog.Artifact) (bool, error) {
 			}
 		}
 	}
-	return true, nil
+	return true, m.retirePrevious(a.ID)
+}
+
+// Retry on startup after a manual install or an interrupted cleanup.
+func (m *Manager) retirePrevious(id string) error {
+	if id != catalog.Haas {
+		return nil
+	}
+	info, err := os.Lstat(filepath.Join(m.dataDir, "downloads", id))
+	if err != nil {
+		return err
+	}
+	// A symlink could point into the old installation.
+	if !info.IsDir() {
+		return nil
+	}
+	if err := m.remove(catalog.RetiredHaas); err != nil {
+		return fmt.Errorf("%w: remove %s: %w", ErrCleanup, catalog.RetiredHaas, err)
+	}
+	return nil
 }

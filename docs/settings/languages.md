@@ -6,10 +6,12 @@ The spoken language you choose for each flow sets its speech recognition model. 
 
 | Spoken language | Model |
 |---|---|
-| Japanese | [Haas-ja-v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0) |
+| Japanese | [Haas-ja-v1.5](https://huggingface.co/third-intelligence/Haas-ja-v1.5) |
 | English | [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) |
 | Bulgarian, Croatian, Dutch, Estonian, French, German, Hungarian, Italian, Latvian, Lithuanian, Polish, Portuguese, Russian, Slovak, Slovenian, Spanish, Swedish | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) |
 | "Detect" (Others' voices only) | Parakeet TDT 0.6B v3 |
+
+Japanese recognition omits fillers such as “um” and false starts from the transcript.
 
 "Detect" recognizes each phrase in English, the languages in the v3 row, and Czech, Danish, Greek, Finnish, Maltese, Romanian, and Ukrainian. It does not recognize Japanese.
 
