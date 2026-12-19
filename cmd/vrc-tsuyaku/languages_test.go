@@ -32,7 +32,7 @@ func TestDraftsKeepSpokenLanguage(t *testing.T) {
 				a.artifacts[id] = artifact
 			}
 			a.translator = testTranslator(t)
-			a.settings.Flows.World = config.WorldFlow{Spoken: r.draft, Target: "ko", Partials: true}
+			a.settings.Flows.World = config.WorldFlow{Spoken: r.draft, Target: "ko", Streaming: true}
 			const prefix = 63 * vad.WindowSamples
 			finish := make(chan struct{})
 			translate := func(spoken string) pipeline.Translator {

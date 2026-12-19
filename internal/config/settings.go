@@ -64,9 +64,10 @@ type Flows struct {
 	World WorldFlow `yaml:"world"`
 }
 
+// Both flows keep the partials key because v0.6.0 rejects unknown YAML fields.
 type SelfFlow struct {
 	Enabled    bool    `yaml:"enabled"`
-	Partials   bool    `yaml:"partials,omitempty"`
+	Streaming  bool    `yaml:"partials,omitempty"`
 	Microphone string  `yaml:"microphone"`
 	Spoken     string  `yaml:"spoken"`
 	Target     string  `yaml:"target"`
@@ -74,11 +75,11 @@ type SelfFlow struct {
 }
 
 type WorldFlow struct {
-	Enabled  bool    `yaml:"enabled"`
-	Partials bool    `yaml:"partials,omitempty"`
-	Spoken   string  `yaml:"spoken"`
-	Target   string  `yaml:"target"`
-	CutLevel float64 `yaml:"cut_level,omitempty"`
+	Enabled   bool    `yaml:"enabled"`
+	Streaming bool    `yaml:"partials,omitempty"`
+	Spoken    string  `yaml:"spoken"`
+	Target    string  `yaml:"target"`
+	CutLevel  float64 `yaml:"cut_level,omitempty"`
 }
 
 func (f Flows) Enabled(name Flow) bool {
@@ -103,11 +104,11 @@ func (f Flows) Languages(name Flow) (spoken, target string) {
 	return f.World.Spoken, f.World.Target
 }
 
-func (f Flows) Partials(name Flow) bool {
+func (f Flows) Streaming(name Flow) bool {
 	if name == Self {
-		return f.Self.Partials
+		return f.Self.Streaming
 	}
-	return f.World.Partials
+	return f.World.Streaming
 }
 
 func (f Flows) CutLevel(name Flow) float64 {

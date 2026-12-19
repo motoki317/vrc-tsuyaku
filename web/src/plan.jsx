@@ -46,18 +46,18 @@ function PlanRow({ app, downloads: d, flow }) {
         <span class="row-label">{label()}</span>
         <button
           type="button"
-          class="partials"
+          class="streaming"
           role="switch"
-          aria-checked={String(!!pair().Partials)}
-          aria-label={app.t('value.announce', { flow: label(), text: app.t('label.partials') })}
+          aria-checked={String(!!pair().Streaming)}
+          aria-label={app.t('value.announce', { flow: label(), text: app.t('label.streaming') })}
           aria-describedby={errorId}
           disabled={!!app.state.settingsError}
           onClick={() => {
-            edit.input({ Partials: !pair().Partials });
+            edit.input({ Streaming: !pair().Streaming });
             edit.settle();
           }}
         >
-          {app.t('label.partials')}
+          {app.t('label.streaming')}
           <span class="track">
             <span class="thumb">
               <Icon name="check" />

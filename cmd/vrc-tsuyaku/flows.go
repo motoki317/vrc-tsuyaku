@@ -103,7 +103,7 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 	ctx, cancel := context.WithCancel(a.ctx)
 	run := &flowRun{partials: a.flows[name].partials, cancel: cancel, done: make(chan struct{}), status: flowState{State: flowStarting}}
 	run.clearLevel()
-	run.partials.Configure(s.Flows.Partials(name))
+	run.partials.Configure(s.Flows.Streaming(name))
 	a.flows[name] = run
 	a.mu.Unlock()
 	a.emit(name, kindState, string(flowStarting))

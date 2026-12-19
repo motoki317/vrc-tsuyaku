@@ -561,15 +561,15 @@ func TestSettingsErrorsKeepPathWithoutFlags(t *testing.T) {
 	}
 }
 
-func TestPartialPreferences(t *testing.T) {
+func TestStreamingPreferences(t *testing.T) {
 	dir := t.TempDir()
 	s, err := Decode(dir, []byte("flows:\n  self:\n    enabled: true\n"))
-	if err != nil || s.Flows.Self.Partials || s.Flows.World.Partials {
+	if err != nil || s.Flows.Self.Streaming || s.Flows.World.Streaming {
 		t.Fatalf("existing settings: %+v, %v", s, err)
 	}
 	for _, flow := range []Flow{Self, World, ""} {
-		s.Flows.Self.Partials = flow == Self
-		s.Flows.World.Partials = flow == World
+		s.Flows.Self.Streaming = flow == Self
+		s.Flows.World.Streaming = flow == World
 		b, err := Save(dir, s)
 		if err != nil || (flow == "" && bytes.Contains(b, []byte("partials:"))) {
 			t.Fatalf("save: %s, %v", b, err)
@@ -578,5 +578,25 @@ func TestPartialPreferences(t *testing.T) {
 		if err != nil || got.Flows != s.Flows {
 			t.Fatalf("reload: %+v, %v", got.Flows, err)
 		}
+	}
+}
+
+func TestStreamingCompatibility(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Decode(dir, []byte(`flows:
+  self:
+    partials: true
+  world:
+    partials: true
+chatbox:
+  reading_base_seconds: 3
+  reading_factor: 1.5
+`))
+	if err != nil || !s.Flows.Self.Streaming || !s.Flows.World.Streaming {
+		t.Fatal(s, err)
+	}
+	data, err := Save(dir, s)
+	if err != nil || bytes.Count(data, []byte("partials: true")) != 2 || bytes.Contains(data, []byte("streaming:")) || !bytes.Contains(data, []byte("reading_base_seconds: 3")) || !bytes.Contains(data, []byte("reading_factor: 1.5")) {
+		t.Fatalf("%s: %v", data, err)
 	}
 }
