@@ -13,7 +13,9 @@ Choose a spoken language for each voice. Both use the same translation model.
 
 **Detect skips Japanese.** Select Japanese instead. Detect also recognizes Czech, Danish, Finnish, Greek, Maltese, Romanian and Ukrainian.
 
-## Streaming
+## Streaming {#live-drafts}
+
+![Streaming switches in Settings → Languages and models](../assets/streaming.png)
 
 See words and translations as people speak. Only “My voice” sends updates to the [chatbox](chatbox.md).
 

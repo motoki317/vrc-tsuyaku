@@ -16,7 +16,7 @@ VRC Tsuyaku translates speech in VRChat on your PC’s CPU and sends your voice 
 
 ## Two flows: My voice and Others’ voices
 
-![The My voice and Others’ voices switches at the bottom of the Translation screen](./assets/flows.png)
+![Translation controls: both voice switches and the Chatbox checkbox on My voice](./assets/flows.png)
 
 Others’ voices includes everything VRChat plays, even songs and videos.
 

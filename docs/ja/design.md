@@ -16,7 +16,7 @@ VRC Tsuyakuは、VRChatでの会話をPCのCPUで翻訳し、声をどこにも�
 
 ## 「自分の声」と「相手の声」 {#two-flows-my-voice-and-others-voices}
 
-![「翻訳」画面下部の「自分の声」と「相手の声」のスイッチ](../assets/flows.ja.png)
+![「翻訳」画面下部の両方のスイッチと「自分の声」の「チャットボックス」](../assets/flows.ja.png)
 
 「相手の声」には、歌や動画などVRChatが再生するすべての音が含まれます。
 

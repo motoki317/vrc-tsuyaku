@@ -1,6 +1,6 @@
 # Settings
 
-Open Settings at the top of the page. The app saves each change as you make it.
+Open Settings at the top. Changes save automatically except for the [Chatbox checkbox](chatbox.md).
 
 ## Data folder
 
