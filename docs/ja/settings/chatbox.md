@@ -6,7 +6,7 @@
 
 「設定」→「チャットボックス」を開き、[「メッセージの最低表示時間」](#minimum-message-display-time)を調整します。各ページの表示時間はプレビューで確認できます。
 
-![メッセージのプレビューがあるチャットボックスの設定](../../assets/chatbox.png)
+![メッセージのプレビューがあるチャットボックスの設定](../../assets/chatbox.ja.png)
 
 ## メッセージの最低表示時間 {#minimum-message-display-time}
 
