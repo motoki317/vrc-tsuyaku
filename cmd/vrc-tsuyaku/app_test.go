@@ -210,12 +210,12 @@ func TestCutLevelChangesReachRunningFlows(t *testing.T) {
 	}
 }
 
-func TestLanguageCatalogAndDefaultTemplateInState(t *testing.T) {
+func TestLanguageCatalogAndTemplatesInState(t *testing.T) {
 	a := testApp(t)
 	a.settings.Chatbox.Template = "{{.Translation}}"
 	var state struct {
-		Languages       catalog.LanguageCatalog `json:"languages"`
-		DefaultTemplate string                  `json:"defaultTemplate"`
+		Languages catalog.LanguageCatalog `json:"languages"`
+		Templates map[string]string       `json:"templates"`
 	}
 	w := request(a, "GET", "/api/state", "")
 	if w.Code != http.StatusOK {
@@ -227,8 +227,10 @@ func TestLanguageCatalogAndDefaultTemplateInState(t *testing.T) {
 	if !reflect.DeepEqual(state.Languages, catalog.Languages()) {
 		t.Fatal("language choices missing from state", state.Languages)
 	}
-	if state.DefaultTemplate != chatbox.DefaultTemplate {
-		t.Fatalf("default template = %q, want %q", state.DefaultTemplate, chatbox.DefaultTemplate)
+	if !reflect.DeepEqual(state.Templates, map[string]string{
+		"coded": chatbox.DefaultTemplate, "translation": "{{.Translation}}", "plain": "{{.Original}}\n{{.Translation}}",
+	}) {
+		t.Fatal("unexpected templates", state.Templates)
 	}
 }
 

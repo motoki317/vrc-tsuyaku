@@ -56,12 +56,12 @@ test('returning focus to a preset saves the inserted template and shows Saved wi
   button.click();
   await settle();
   expect(document.activeElement).toBe(button);
-  expect(previews.at(-1).body.template).toBe(state.defaultTemplate);
+  expect(previews.at(-1).body.template).toBe(state.templates.coded);
   expect(writes).toHaveLength(0);
   previews.at(-1).resolve(response(sample()));
   await settle();
   expect(writes).toHaveLength(1);
-  expect(writes[0].body.Chatbox.Template).toBe(state.defaultTemplate);
+  expect(writes[0].body.Chatbox.Template).toBe(state.templates.coded);
   state.settings = writes[0].body;
   writes[0].resolve(response(state));
   await settle();

@@ -26,21 +26,26 @@ func (a *app) snapshot() any {
 		"base":   {chatbox.MinReadingBaseSeconds, chatbox.MaxReadingBaseSeconds},
 		"factor": {chatbox.MinReadingFactor, chatbox.MaxReadingFactor},
 	}
+	templates := map[string]string{
+		"coded":       chatbox.DefaultTemplate,
+		"translation": chatbox.TranslationTemplate,
+		"plain":       chatbox.PlainTemplate,
+	}
 	return struct {
-		Launch          string                    `json:"launch"`
-		App             appInfo                   `json:"app"`
-		Update          updateState               `json:"update"`
-		Settings        config.Settings           `json:"settings"`
-		SettingsError   string                    `json:"settingsError,omitempty"`
-		Artifacts       map[string]artifactState  `json:"artifacts"`
-		Flows           map[config.Flow]flowState `json:"flows"`
-		Languages       catalog.LanguageCatalog   `json:"languages"`
-		GlossaryLimit   int                       `json:"glossaryLimit"`
-		DefaultTemplate string                    `json:"defaultTemplate"`
-		Reading         map[string]bounds         `json:"reading"`
-		CutLevel        bounds                    `json:"cutLevel"`
-		Instance        instanceState             `json:"instance"`
-	}{a.launch, a.info, a.update, cloneSettings(a.settings), a.settingsError, maps.Clone(a.artifacts), flows, catalog.Languages(), glossary.MaxEntries, chatbox.DefaultTemplate, reading, bounds{config.MinCutLevelDB, config.MaxCutLevelDB},
+		Launch        string                    `json:"launch"`
+		App           appInfo                   `json:"app"`
+		Update        updateState               `json:"update"`
+		Settings      config.Settings           `json:"settings"`
+		SettingsError string                    `json:"settingsError,omitempty"`
+		Artifacts     map[string]artifactState  `json:"artifacts"`
+		Flows         map[config.Flow]flowState `json:"flows"`
+		Languages     catalog.LanguageCatalog   `json:"languages"`
+		GlossaryLimit int                       `json:"glossaryLimit"`
+		Templates     map[string]string         `json:"templates"`
+		Reading       map[string]bounds         `json:"reading"`
+		CutLevel      bounds                    `json:"cutLevel"`
+		Instance      instanceState             `json:"instance"`
+	}{a.launch, a.info, a.update, cloneSettings(a.settings), a.settingsError, maps.Clone(a.artifacts), flows, catalog.Languages(), glossary.MaxEntries, templates, reading, bounds{config.MinCutLevelDB, config.MaxCutLevelDB},
 		instanceState{State: a.instance.State, Others: slices.Clone(a.instance.Others)}}
 }
 

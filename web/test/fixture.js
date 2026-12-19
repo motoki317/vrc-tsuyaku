@@ -25,7 +25,11 @@ export function fixture() {
       translators: [{ id: 'small', artifact: 'model' }],
     },
     glossaryLimit: 100,
-    defaultTemplate: '[{{.SourceLang}}] {{.Original}}\n[{{.TargetLang}}] {{.Translation}}',
+    templates: {
+      coded: '[{{.SourceLang}}] {{.Original}}\n[{{.TargetLang}}] {{.Translation}}',
+      translation: '{{.Translation}}',
+      plain: '{{.Original}}\n{{.Translation}}',
+    },
     cutLevel: { min: -80, max: -10 },
     reading: { base: { min: 1, max: 10 }, factor: { min: 1, max: 8 } },
     settings: {

@@ -3,7 +3,12 @@ import { errorMessage } from './i18n.js';
 import { Saved, savedMark, settledSetting } from './setting.jsx';
 
 const tokens = ['{{.Original}}', '{{.Translation}}', '{{.SourceLang}}', '{{.TargetLang}}'];
-const presets = ['value.presetBoth', 'value.presetTranslation', 'value.presetOriginal', 'value.presetCustom'];
+const presets = {
+  coded: 'value.presetBoth',
+  translation: 'value.presetTranslation',
+  plain: 'value.presetOriginal',
+  custom: 'value.presetCustom',
+};
 
 function chatboxField(app, key, saved, text = false) {
   return settledSetting(
@@ -131,10 +136,10 @@ export function Chatbox({ app }) {
     template = textField(app, 'Template', saved);
   const preview = createPreview(app, box, template.shown);
   const [custom, setCustom] = createSignal();
-  const templates = () => [app.state.defaultTemplate, tokens[1], tokens[0] + '\n' + tokens[1]];
   const selected = () => {
-    const i = templates().indexOf(template.shown());
-    return custom() === template.shown() || i < 0 ? 3 : i;
+    const value = template.shown();
+    if (custom() === value) return 'custom';
+    return Object.keys(app.state.templates).find(key => app.state.templates[key] === value) ?? 'custom';
   };
   const detail = () => preview.detail() ?? (template.error()?.code === 'template' ? template.error().message : null);
   const invalid = () => detail() != null || !!template.error();
@@ -161,12 +166,12 @@ export function Chatbox({ app }) {
       area.dispatchEvent(new Event('input', { bubbles: true }));
     }
   }
-  function preset(i, button) {
-    if (i === 3) {
+  function preset(key, button) {
+    if (key === 'custom') {
       setCustom(template.shown());
       return;
     }
-    insert(templates()[i], true);
+    insert(app.state.templates[key], true);
     flush();
     setCustom(undefined);
     button.focus();
@@ -248,18 +253,18 @@ export function Chatbox({ app }) {
           <Saved app={app} id="template" field={saved} />
         </div>
         <div id="presets" class="segmented" role="group" aria-labelledby="message-label">
-          {presets.map((key, i) => (
+          {Object.entries(presets).map(([key, label]) => (
             <button
               type="button"
               class="segment"
-              aria-pressed={String(selected() === i)}
-              onClick={e => preset(i, e.currentTarget)}
+              aria-pressed={String(selected() === key)}
+              onClick={e => preset(key, e.currentTarget)}
             >
-              {app.t(key)}
+              {app.t(label)}
             </button>
           ))}
         </div>
-        <div id="custom" hidden={selected() !== 3}>
+        <div id="custom" hidden={selected() !== 'custom'}>
           <div id="tokens" class="chips" role="group" aria-label={app.t('label.insert')}>
             {tokens.map(token => (
               <button
