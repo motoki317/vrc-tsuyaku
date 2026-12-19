@@ -36,7 +36,7 @@ func (d *display) breakJoin() {
 // VRChat can hide the message sooner under the viewer's Chatbox Display Duration, which caps at 60 seconds.
 func (d *display) show(ctx context.Context, id uint64, format string, reading chatbox.ReadingTime, message chatbox.Message, queued time.Time) error {
 	shown := time.Now()
-	pages, err := chatbox.Render(format, message)
+	page, trimmed, err := chatbox.Fit(format, message)
 	if err != nil {
 		if d.send == nil {
 			// The web UI still shows the phrase as its own bubble, so a later phrase must not join the message before it.
@@ -45,58 +45,56 @@ func (d *display) show(ctx context.Context, id uint64, format string, reading ch
 		}
 		return err
 	}
-	if len(pages) == 0 {
+	if page == "" {
 		return nil
 	}
 	merged := false
 	if current := d.message; current != nil && time.Now().Before(d.readUntil) &&
 		d.format == format && current.SourceLang == message.SourceLang && current.TargetLang == message.TargetLang {
 		joined := current.Join(message)
-		if joinedPages, err := chatbox.Render(format, joined); err == nil && len(joinedPages) == 1 {
-			message, pages, merged = joined, joinedPages, true
+		if joinedPage, cut, err := chatbox.Fit(format, joined); err == nil && !cut && joinedPage != "" {
+			message, page, merged = joined, joinedPage, true
 		}
 	}
-	durations := reading.PageDurations(message, pages)
-	for i, page := range pages {
-		if d.send != nil && !merged {
-			due := d.readUntil
-			if limit := queued.Add(time.Duration(i+1) * reading.BacklogBound()); limit.Before(due) {
-				due = limit
-			}
-			if delay := time.Until(due); delay > 0 {
-				timer := time.NewTimer(delay)
-				select {
-				case <-ctx.Done():
-					timer.Stop()
-					return context.Cause(ctx)
-				case <-timer.C:
-				}
+
+	if d.send != nil && !merged {
+		due := d.readUntil
+		if limit := queued.Add(reading.BacklogBound()); limit.Before(due) {
+			due = limit
+		}
+		if delay := time.Until(due); delay > 0 {
+			timer := time.NewTimer(delay)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return context.Cause(ctx)
+			case <-timer.C:
 			}
 		}
-		if d.send != nil {
-			if err := d.send(ctx, page); err != nil {
-				return err
-			}
-			shown = time.Now()
+	}
+	if d.send != nil {
+		if err := d.send(ctx, page); err != nil {
+			return err
 		}
-		if !merged {
-			d.since, d.firstID = shown, id
-		}
-		d.readUntil = d.since.Add(durations[i])
-		// Keep a late write eligible for a join during its minimum display time.
-		if floor := shown.Add(chatbox.PageInterval); floor.After(d.readUntil) {
-			d.readUntil = floor
-		}
-		d.message = nil
-		if len(pages) == 1 {
-			d.format, d.message = format, &message
-		}
-		if d.send != nil {
-			d.emit(Event{PhraseID: id, Kind: KindPage, Text: page, SourceLang: message.SourceLang, TargetLang: message.TargetLang})
-		}
-		if merged {
-			d.emit(Event{PhraseID: id, Kind: KindMerged, Into: d.firstID, Original: message.Original, Text: message.Translation, SourceLang: message.SourceLang, TargetLang: message.TargetLang})
-		}
+		shown = time.Now()
+	}
+	if !merged {
+		d.since, d.firstID = shown, id
+	}
+	d.readUntil = d.since.Add(reading.Duration(message))
+	// Keep a late write eligible for a join during its minimum display time.
+	if floor := shown.Add(chatbox.PageInterval); floor.After(d.readUntil) {
+		d.readUntil = floor
+	}
+	d.message = nil
+	if !trimmed {
+		d.format, d.message = format, &message
+	}
+	if d.send != nil {
+		d.emit(Event{PhraseID: id, Kind: KindPage, Text: page, SourceLang: message.SourceLang, TargetLang: message.TargetLang})
+	}
+	if merged {
+		d.emit(Event{PhraseID: id, Kind: KindMerged, Into: d.firstID, Original: message.Original, Text: message.Translation, SourceLang: message.SourceLang, TargetLang: message.TargetLang})
 	}
 	return nil
 }

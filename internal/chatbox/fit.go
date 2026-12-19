@@ -10,6 +10,7 @@ import (
 
 // https://docs.vrchat.com/docs/osc-as-input-controller
 // Assume Unity counts UTF-16 units. Only explicit line breaks are predictable.
+const maxLines = 9
 const maxUnits = 144
 
 func tail(s string) string {

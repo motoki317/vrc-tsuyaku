@@ -152,7 +152,6 @@
   "value.characters": "{n} characters",
   "value.readingFormula": "{base} + {count} × {rate}/character × {factor}",
   "value.readingTotal": "{total} = {formula}",
-  "value.page": "{n}/{total} · {seconds}",
   "value.pair": "{source} → {target}",
   "value.presetBoth": "Both, with codes",
   "value.presetCustom": "Custom",

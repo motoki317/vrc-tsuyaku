@@ -41,7 +41,7 @@ Source: [misyaguziya/VRCT](https://github.com/misyaguziya/VRCT/tree/9427520c0ae3
 
 vrc-tsuyaku takes its idea from VRCT. Both apps translate the user's speech into the VRChat chatbox and translate the voices that the user hears in VRChat. vrc-tsuyaku copies no VRCT code.
 
-The default chatbox template in `internal/chatbox/pager.go` follows VRCT's defaults: the original comes before the translation, with a newline between them.
+The default chatbox template in `internal/chatbox/template.go` follows VRCT's defaults: the original comes before the translation, with a newline between them.
 
 Settings → Audio follows VRCT's microphone and speaker thresholds: for each of the two inputs, a slider on a level meter sets the level under which the app ignores sound, with an automatic mode.
 

@@ -39,7 +39,6 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("GET /api/levels", a.handleLevels)
 	// Return microphone IDs and names.
 	mux.HandleFunc("GET /api/microphones", a.handleMicrophones)
-	// Render the message as chatbox pages and return their reading times and reading metrics.
 	mux.HandleFunc("POST /api/chatbox/preview", a.handleChatboxPreview)
 	// Save a complete settings object. Return 409 with settings_changed if settings.yaml changed on disk.
 	mux.HandleFunc("PUT /api/settings", a.handleSaveSettings)
@@ -167,25 +166,22 @@ func (a *app) handleChatboxPreview(w http.ResponseWriter, r *http.Request) {
 		apiError(w, err, http.StatusBadRequest)
 		return
 	}
-	pages, err := chatbox.Render(body.Template, body.Message)
+	text, _, err := chatbox.Fit(body.Template, body.Message)
 	if err != nil {
 		apiError(w, err, http.StatusBadRequest)
 		return
 	}
 	var preview struct {
-		Pages   []string  `json:"pages"`
-		Seconds []float64 `json:"seconds"`
+		Text    string  `json:"text"`
+		Seconds float64 `json:"seconds"`
 		Reading struct {
 			Characters          int     `json:"characters"`
 			SecondsPerCharacter float64 `json:"secondsPerCharacter"`
 		} `json:"reading"`
 	}
-	preview.Pages = pages
-	preview.Seconds = make([]float64, len(pages))
+	preview.Text = text
 	timing := chatbox.NewReadingTime(body.ReadingBase, body.ReadingFactor)
-	for i, duration := range timing.PageDurations(body.Message, pages) {
-		preview.Seconds[i] = duration.Seconds()
-	}
+	preview.Seconds = timing.Duration(body.Message).Seconds()
 	reading := chatbox.SlowerReading(body.Message)
 	preview.Reading.Characters = reading.Characters
 	preview.Reading.SecondsPerCharacter = reading.PerCharacter.Seconds()

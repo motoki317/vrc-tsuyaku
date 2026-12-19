@@ -464,7 +464,6 @@ option, optgroup { background: var(--surface); color: var(--fg); }
   border: 1px solid var(--chatbox-edge); background: var(--chatbox); color: #ffffff; overflow: hidden;
 }
 .page p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.page-count { float: right; margin-left: 8px; font-size: 0.8em; color: #c9ced6; font-variant-numeric: tabular-nums; }
 .page-timer {
   position: absolute; inset: auto 0 0; height: 3px; background: var(--self);
   transform-origin: left; animation: page-fill linear infinite;

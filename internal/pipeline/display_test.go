@@ -38,7 +38,6 @@ func TestDisplayReadingTime(t *testing.T) {
 		times               []time.Duration
 	}{
 		{"long page", strings.Repeat("猫", 100), strings.Repeat("b", 100), []string{strings.Repeat("猫", 100), strings.Repeat("b", 100)}, []time.Duration{0, 12 * time.Second}},
-		{"two pages", strings.Repeat("猫", 145), "", []string{strings.Repeat("猫", 144), "猫"}, []time.Duration{0, 16400 * time.Millisecond}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -167,7 +166,7 @@ func TestDisplayDoesNotMerge(t *testing.T) {
 		{name: "source differs", first: a, second: "b", firstLang: chatbox.Message{SourceLang: "ja"}, secondLang: chatbox.Message{SourceLang: "en"}, want: 14 * time.Second},
 		{name: "target differs", first: a, second: "b", firstLang: chatbox.Message{TargetLang: "ja"}, secondLang: chatbox.Message{TargetLang: "en"}, want: 12 * time.Second},
 		{name: "joined needs two pages", first: a, second: a, want: 12 * time.Second},
-		{name: "previous has two pages", first: strings.Repeat("a", 145), second: "b", want: 18500 * time.Millisecond},
+		{name: "previous has two pages", first: strings.Repeat("a", 145), second: "b", want: 14000 * time.Millisecond},
 	} {
 		for _, mode := range []string{"with Send", "without Send"} {
 			t.Run(tc.name+"/"+mode, func(t *testing.T) {
@@ -227,65 +226,6 @@ func TestDisplayFailedJoinedRender(t *testing.T) {
 			})
 		})
 	}
-}
-
-func TestDisplayMaximumWait(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		second string
-		pages  []string
-		times  []time.Duration
-	}{
-		{"one page", strings.Repeat("b", 100), []string{strings.Repeat("a", 144), strings.Repeat("b", 100)}, []time.Duration{0, 0}},
-		{"two pages", strings.Repeat("b", 154), []string{strings.Repeat("a", 144), strings.Repeat("b", 144), strings.Repeat("b", 10)}, []time.Duration{0, 0, 7 * time.Second}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				r := displayRecord{start: time.Now()}
-				d := display{send: r.send, emit: func(Event) {}}
-				if err := d.show(t.Context(), 1, "{{.Original}}", defaultReadingTime, chatbox.Message{Original: strings.Repeat("a", 144)}, time.Now()); err != nil {
-					t.Fatal(err)
-				}
-				if err := d.show(t.Context(), 1, "{{.Original}}", chatbox.ReadingTime{Base: time.Second, Factor: 1}, chatbox.Message{Original: tc.second}, r.start.Add(-7*time.Second)); err != nil {
-					t.Fatal(err)
-				}
-				r.check(t, tc.pages, tc.times)
-			})
-		})
-	}
-}
-
-func TestDisplayBacklog(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		s := fakeStages()
-		const translationTime = 8 * time.Second
-		s.Source = fakeSource(20, func() { time.Sleep(translationTime) })
-		s.Settings = func() PhraseSettings {
-			return PhraseSettings{ReadingTime: defaultReadingTime, Template: "{{.Translation}}"}
-		}
-		s.Translate = func(context.Context, string, PhraseSettings) (string, error) {
-			time.Sleep(translationTime)
-			return strings.Repeat("a", 154), nil
-		}
-		r := displayRecord{start: time.Now().Add(translationTime)}
-		s.Send = r.send
-		if err := Run(t.Context(), s); err != nil {
-			t.Fatal(err)
-		}
-		if len(r.pages) != 40 {
-			t.Fatalf("pages = %d, want 40", len(r.pages))
-		}
-		for i := range 20 {
-			queued := time.Duration(i) * translationTime
-			firstDeadline := queued + 14*time.Second
-			if i > 0 {
-				firstDeadline = max(firstDeadline, r.times[2*i-1])
-			}
-			if first, second := r.times[2*i], r.times[2*i+1]; first < queued || first > firstDeadline || second > queued+28*time.Second {
-				t.Fatalf("message %d queued at %s, pages sent at %s and %s", i, queued, first, second)
-			}
-		}
-	})
 }
 
 func TestDisplaySkippedPhrasePreservesMessage(t *testing.T) {

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, flush, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, Show, flush, untrack } from 'solid-js';
 import { errorMessage } from './i18n.js';
 import { Saved, savedMark, settledSetting } from './setting.jsx';
 
@@ -224,10 +224,9 @@ export function Chatbox({ app }) {
       </div>
     );
   }
-  const example = preview.example,
-    pages = () => example()?.pages || [];
+  const example = preview.example;
   const formula = () => {
-    if (!pages().length) return '';
+    if (!example()?.text) return '';
     const { base, factor, reading, seconds: times } = example();
     const text = app.t('value.readingFormula', {
       base: seconds(base),
@@ -237,7 +236,7 @@ export function Chatbox({ app }) {
       rate: seconds(reading.secondsPerCharacter),
       factor: number(factor, 0, 2),
     });
-    return pages().length === 1 ? app.t('value.readingTotal', { total: seconds(times[0]), formula: text }) : text;
+    return app.t('value.readingTotal', { total: seconds(times), formula: text });
   };
   return (
     <>
@@ -326,25 +325,14 @@ export function Chatbox({ app }) {
           {app.t('label.preview')}
         </h3>
         <div id="preview" class="preview">
-          <For each={pages()} keyed={false}>
-            {(page, i) => (
-              <div class="page">
-                <span class="page-count" hidden={pages().length === 1}>
-                  {pages().length > 1
-                    ? app.t('value.page', { n: i + 1, total: pages().length, seconds: seconds(example().seconds[i]) })
-                    : ''}
-                </span>
-                <p>{page()}</p>
-                <span
-                  class="page-timer"
-                  aria-hidden="true"
-                  style={{ 'animation-duration': example().seconds[i] + 's' }}
-                />
-              </div>
-            )}
-          </For>
+          <Show when={example()?.text}>
+            <div class="page">
+              <p>{example()?.text}</p>
+              <span class="page-timer" aria-hidden="true" style={{ 'animation-duration': example().seconds + 's' }} />
+            </div>
+          </Show>
         </div>
-        <p id="reading-example" class="hint" hidden={!pages().length}>
+        <p id="reading-example" class="hint" hidden={!example()?.text}>
           {formula()}
         </p>
       </section>
