@@ -94,7 +94,7 @@ func TestTranslators(t *testing.T) {
 		seen[choice.ID] = true
 		if choice.Default {
 			defaults++
-			if choice.ID != Translator2B || choice.ID != DefaultTranslator() || choice.Speed != 1 {
+			if choice.ID != DefaultTranslator() {
 				t.Fatalf("default translator: %+v", choice)
 			}
 		}
@@ -106,9 +106,9 @@ func TestTranslators(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	defaultModel, _ := Lookup(choices[0].Artifact, "linux")
+	largeModel, _ := Lookup(choices[0].Artifact, "linux")
 	smallModel, _ := Lookup(choices[1].Artifact, "linux")
-	if defaults != 1 || defaultModel.MemoryBytes <= smallModel.MemoryBytes || choices[1].Speed <= choices[0].Speed {
+	if defaults != 1 || largeModel.MemoryBytes <= smallModel.MemoryBytes || choices[0].Speed != 1 || choices[1].Speed <= choices[0].Speed {
 		t.Fatalf("translator costs or defaults: %+v", choices)
 	}
 	for _, invalid := range []string{"", "unknown", PLaMo, PLaMo08B} {

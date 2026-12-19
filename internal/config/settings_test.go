@@ -144,8 +144,8 @@ func TestLoadDefaultsAndPartial(t *testing.T) {
 		if got.Flows.Self.CutLevel != 0 || got.Flows.World.CutLevel != 0 {
 			t.Fatal("missing cut level must select automatic gain", got.Flows)
 		}
-		if got.Translator != "plamo-3-translate-2b" {
-			t.Fatal("missing translator must default to 2B", got.Translator)
+		if got.Translator != catalog.Translator08B {
+			t.Fatal("missing translator must default to 0.8B", got.Translator)
 		}
 		if body != "" && (got.Flows.Self.Microphone != "endpoint" || !got.Flows.World.Enabled) {
 			t.Fatalf("fields missing: %+v", got)

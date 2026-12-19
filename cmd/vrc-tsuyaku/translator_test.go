@@ -127,6 +127,7 @@ func TestTranslatorChangeRestartsBothFlows(t *testing.T) {
 
 func TestTranslatorChangeClosesIdleSupervisor(t *testing.T) {
 	a := testApp(t)
+	a.settings.Translator = catalog.Translator2B
 	old := testTranslator(t)
 	a.translator = old
 	s := cloneSettings(a.settings)
@@ -147,6 +148,7 @@ func TestTranslatorChangeClosesIdleSupervisor(t *testing.T) {
 
 func TestMissingTranslatorWaitsForExplicitDownload(t *testing.T) {
 	a, starts := pendingDownloadApp(t, catalog.PLaMo08B)
+	a.settings.Translator = catalog.Translator2B
 	var downloads atomic.Int32
 	a.downloadArtifact = func(_ context.Context, id, _ string, _ func(download.Progress)) error {
 		if id != catalog.PLaMo08B {
@@ -320,6 +322,7 @@ func TestTranslatorChangeKeepsUnrelatedInactiveFlowsStopped(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, _ := pendingDownloadApp(t)
+			a.settings.Translator = catalog.Translator2B
 			a.settings.Flows.Self.Enabled = tc.enabled
 			a.settings.Flows.World.Enabled = tc.enabled
 			for _, run := range a.flows {
