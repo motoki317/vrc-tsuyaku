@@ -40,6 +40,7 @@ func (a *app) handler() http.Handler {
 	// Return microphone IDs and names.
 	mux.HandleFunc("GET /api/microphones", a.handleMicrophones)
 	mux.HandleFunc("POST /api/chatbox/preview", a.handleChatboxPreview)
+	mux.HandleFunc("POST /api/chatbox/{action}", a.handleChatbox)
 	// Save a complete settings object. Return 409 with settings_changed if settings.yaml changed on disk.
 	mux.HandleFunc("PUT /api/settings", a.handleSaveSettings)
 	// Save the self or world flow's enabled state and start or stop it. A start with missing downloads returns 409.
@@ -107,6 +108,18 @@ func (a *app) handleExit(w http.ResponseWriter, r *http.Request) {
 func (a *app) handleClosing(w http.ResponseWriter, r *http.Request) {
 	a.pageClosing()
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *app) handleChatbox(w http.ResponseWriter, r *http.Request) {
+	action := r.PathValue("action")
+	if action != "on" && action != "off" {
+		http.NotFound(w, r)
+		return
+	}
+	if a.chatbox.Set(action == "on") {
+		a.emit("", kindChatbox, action)
+	}
+	writeJSON(w, a.snapshot())
 }
 
 func (a *app) handleState(w http.ResponseWriter, r *http.Request) {

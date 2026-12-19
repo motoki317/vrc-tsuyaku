@@ -318,7 +318,7 @@ export function createClient() {
             if (lastID && event.id !== lastID + 1) onGap?.();
             lastID = event.id;
             if (
-              ['state', 'settings', 'update', 'download'].includes(event.kind) ||
+              ['state', 'settings', 'update', 'download', 'chatbox'].includes(event.kind) ||
               (event.kind === 'error' && !event.phraseId)
             )
               refresh().catch(() => {});

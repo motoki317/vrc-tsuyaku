@@ -4,6 +4,7 @@ import { flush } from 'solid-js';
 export function fixture() {
   return {
     launch: 'test',
+    chatbox: true,
     instance: { state: '' },
     artifacts: Object.fromEntries(
       ['runtime', 'model', 'en-asr', 'ja-asr'].map((id, i) => [

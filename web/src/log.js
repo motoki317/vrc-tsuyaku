@@ -44,6 +44,7 @@ function updatePhrase(list, e) {
       }
     }
   } else if (kind === 'sent') phrase.status = 'sent';
+  else if (kind === 'unsent') delete phrase.status;
   else if (kind === 'error') {
     phrase.status = 'failed';
     phrase.code = e.code;

@@ -62,6 +62,7 @@ type app struct {
 	engine       *asr.Engine
 	translator   *translate.Supervisor
 	priority     pipeline.Priority
+	chatbox      pipeline.Chatbox
 	queue        *chatbox.Queue
 	queueAddress string
 	source       func(flowName config.Flow, microphoneID string) audio.Source

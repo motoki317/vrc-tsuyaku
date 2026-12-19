@@ -327,10 +327,54 @@ func TestTemplateEditsAndErrorsKeepFlowRunning(t *testing.T) {
 		}
 		return count == 2
 	})
+	for _, action := range []string{"off", "on"} {
+		if w := request(a, "POST", "/api/chatbox/"+action, ""); w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+	}
 	a.mu.Lock()
 	unchanged := a.flows["self"] == run && run.status.State == "running"
 	a.mu.Unlock()
 	if !unchanged {
 		t.Fatal("template edit or error restarted the flow")
 	}
+}
+
+func TestChatboxSession(t *testing.T) {
+	a := testApp(t)
+	check := func(a *app, want bool) {
+		t.Helper()
+		var state struct {
+			Chatbox *bool `json:"chatbox"`
+		}
+		w := request(a, "GET", "/api/state", "")
+		if err := json.Unmarshal(w.Body.Bytes(), &state); err != nil || state.Chatbox == nil || *state.Chatbox != want {
+			t.Fatalf("chatbox: %v want %v (%v)", state.Chatbox, want, err)
+		}
+	}
+	check(a, true)
+	before, err := config.Save(a.dir, a.settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if w := request(a, "POST", "/api/chatbox/off", ""); w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+	}
+	check(a, false)
+	after, err := config.ReadFile(a.dir)
+	if err != nil || string(before) != string(after) {
+		t.Fatal("changed settings", err)
+	}
+	events, _ := a.events.after(0)
+	if len(events) != 1 || events[0].Kind != "chatbox" {
+		t.Fatal(events)
+	}
+	restarted, err := newApp(t.Context(), a.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.close()
+	check(restarted, true)
 }

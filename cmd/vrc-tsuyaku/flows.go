@@ -136,6 +136,9 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 			stages.Meter = run.meter
 			stages.Partials = run.partials
 			stages.Priority = &a.priority
+			if name == config.Self {
+				stages.Chatbox = &a.chatbox
+			}
 			a.mu.Lock()
 			run.status = flowState{State: flowRunning}
 			a.mu.Unlock()

@@ -32,6 +32,7 @@ func (a *app) snapshot() any {
 		"plain":       chatbox.PlainTemplate,
 	}
 	return struct {
+		Chatbox       bool                      `json:"chatbox"`
 		Launch        string                    `json:"launch"`
 		App           appInfo                   `json:"app"`
 		Update        updateState               `json:"update"`
@@ -45,7 +46,7 @@ func (a *app) snapshot() any {
 		Reading       map[string]bounds         `json:"reading"`
 		CutLevel      bounds                    `json:"cutLevel"`
 		Instance      instanceState             `json:"instance"`
-	}{a.launch, a.info, a.update, cloneSettings(a.settings), a.settingsError, maps.Clone(a.artifacts), flows, catalog.Languages(), glossary.MaxEntries, templates, reading, bounds{config.MinCutLevelDB, config.MaxCutLevelDB},
+	}{a.chatbox.Enabled(), a.launch, a.info, a.update, cloneSettings(a.settings), a.settingsError, maps.Clone(a.artifacts), flows, catalog.Languages(), glossary.MaxEntries, templates, reading, bounds{config.MinCutLevelDB, config.MaxCutLevelDB},
 		instanceState{State: a.instance.State, Others: slices.Clone(a.instance.Others)}}
 }
 

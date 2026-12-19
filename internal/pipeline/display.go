@@ -63,7 +63,7 @@ func (d *display) write(ctx context.Context, ready []result) (int, error) {
 	n := 1
 	for _, r := range ready[1:] {
 		next := r.message()
-		if r.followsSkip || r.settings.Template != format || next.SourceLang != m.SourceLang || next.TargetLang != m.TargetLang {
+		if r.session != first.session || r.followsSkip || r.settings.Template != format || next.SourceLang != m.SourceLang || next.TargetLang != m.TargetLang {
 			break
 		}
 		if text, _, err := chatbox.Fit(format, next); err != nil || text == "" {

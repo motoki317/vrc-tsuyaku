@@ -394,3 +394,12 @@ test('a server exit notice clears an earlier Exit refusal', async () => {
   head.reject(new Error('gone'));
   await running;
 });
+
+test('only My voice offers the chatbox check', () => {
+  app.setScreen('translation');
+  flush();
+  expect(document.querySelector('.card-wrap[data-flow="world"] input')).toBeNull();
+  const label = document.querySelector('.card-wrap[data-flow="self"] label');
+  expect(label.textContent).toBe('Chatbox');
+  expect(label.querySelector('input').checked).toBe(true);
+});

@@ -17,6 +17,7 @@ const (
 	kindState pipeline.Kind = "state"
 	// kindSettings carries whether the app saved settings, loaded an external edit, or changed settings only in memory.
 	kindSettings pipeline.Kind = "settings"
+	kindChatbox  pipeline.Kind = "chatbox"
 	// kindDownload carries the ID of the artifact whose state or progress changed.
 	kindDownload pipeline.Kind = "download"
 	// kindUpdate carries the result of the update check.

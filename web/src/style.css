@@ -432,7 +432,9 @@ option, optgroup { background: var(--surface); color: var(--fg); }
 .settings-group > h3 { margin: 0 0 16px; font-size: 1.05em; }
 .level-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .automatic { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
-.automatic input { width: 18px; height: 18px; margin: 0; accent-color: var(--self); }
+.chatbox-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.chatbox-check { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; cursor: pointer; font-size: 0.875em; }
+.chatbox-check input, .automatic input { width: 18px; height: 18px; margin: 0; accent-color: var(--self); }
 .level-control .hint { margin: 4px 0; }
 .reading-control { margin-top: 16px; }
 .reading-control input { width: 100%; height: 32px; margin: 0; accent-color: var(--self); }

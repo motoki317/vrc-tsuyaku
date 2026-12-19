@@ -37,6 +37,7 @@ const (
 	// KindMerged carries the joined translations of the message's phrases.
 	KindMerged Kind = "merged"
 	KindSent   Kind = "sent"
+	KindUnsent Kind = "unsent"
 	// KindError carries the diagnostic text.
 	KindError Kind = "error"
 )
@@ -50,7 +51,7 @@ const (
 
 // Event reports a pipeline result. The app also uses this type for status updates.
 // PhraseID is unique across Run calls and links the recognized, translated,
-// page, merged and sent events for one phrase.
+// page, merged, sent and unsent events for one phrase.
 // A skipped event carries its own phrase ID and empty text. It has no languages
 // because Run drops the phrase before it snapshots settings.
 // A message is one or more phrases that Run's last stage shows together.
@@ -58,6 +59,7 @@ const (
 // A merged event carries the joined originals and translations in Original and Text.
 // When one write folds several finals, only the first gets a page event.
 // Its text may also include earlier phrases still on screen.
+// A final blocked by the Chatbox check gets unsent instead of sent.
 type Event struct {
 	PhraseID   uint64       `json:"phraseId,omitempty"`
 	Into       uint64       `json:"into,omitempty"`
@@ -104,6 +106,7 @@ type Translator func(context.Context, string, PhraseSettings) (string, error)
 // Recognize receives the flow's terms in PhraseSettings.Terms.
 // Translate receives the terms used by Rewrite and the translator's source language.
 type Stages struct {
+	Chatbox          *Chatbox
 	Priority         *Priority
 	Partials         *Partials
 	Close            func()
@@ -195,6 +198,7 @@ func Run(ctx context.Context, s Stages) error {
 }
 
 type result struct {
+	session               uint64
 	id                    uint64
 	original, translation string
 	settings              PhraseSettings
@@ -205,18 +209,23 @@ type result struct {
 // by one more translation during overload.
 const maxWaitingPhrases = 2
 
+type captured struct {
+	samples []float32
+	session uint64
+}
+
 type phraseQueue struct {
 	pendingFinals atomic.Int32
 	pages         chan revision
 	priority      *Priority
 	flow          *Partials
 	mu            sync.Mutex
-	waiting       [][]float32
+	waiting       []captured
 	skipped       int
 	ready         chan struct{}
 }
 
-func (q *phraseQueue) push(phrase []float32, dropOldest bool) {
+func (q *phraseQueue) push(phrase captured, dropOldest bool) {
 	q.mu.Lock()
 	if dropOldest && len(q.waiting) == maxWaitingPhrases {
 		q.waiting = slices.Delete(q.waiting, 0, 1)
@@ -237,7 +246,7 @@ func (q *phraseQueue) wake() {
 	}
 }
 
-func (q *phraseQueue) take(ctx context.Context) ([]float32, int, context.Context) {
+func (q *phraseQueue) take(ctx context.Context) (captured, int, context.Context) {
 	for {
 		// Taking a phrase also claims the skips that precede it.
 		q.mu.Lock()
@@ -252,15 +261,15 @@ func (q *phraseQueue) take(ctx context.Context) ([]float32, int, context.Context
 		prefix, draft, idle := q.flow.take(q.priority)
 		q.mu.Unlock()
 		if draft != nil {
-			return prefix, 0, draft
+			return captured{samples: prefix}, 0, draft
 		}
 		select {
 		case <-ctx.Done():
-			return nil, 0, nil
+			return captured{}, 0, nil
 		case <-idle:
 		case _, ok := <-q.ready:
 			if !ok {
-				return nil, 0, nil
+				return captured{}, 0, nil
 			}
 		}
 	}
@@ -269,11 +278,13 @@ func (q *phraseQueue) take(ctx context.Context) ([]float32, int, context.Context
 func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Event)) error {
 	var segmenter vad.Segmenter
 	level := leveler{searching: true}
+	var session uint64
 	speech := func(text speechText) {
 		if text == speechEnd {
 			s.Partials.end()
 		} else {
-			s.Partials.begin(ctx, emit, phrases.pages)
+			session = s.Chatbox.current()
+			s.Partials.begin(ctx, emit, phrases.pages, session)
 		}
 		emit(Event{Kind: KindSpeech, Text: string(text)})
 	}
@@ -285,12 +296,12 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Even
 	var window, scored [vad.WindowSamples]float32
 	n := 0
 	inputEnded := false
-	publish := func(phrase []float32) {
+	publish := func(phrase []float32, session uint64) {
 		if len(phrase) == 0 {
 			return
 		}
 		amplifyPhrase(phrase)
-		phrases.push(phrase, !inputEnded)
+		phrases.push(captured{phrase, session}, !inputEnded)
 	}
 	score := func() error {
 		var cutLevel float64
@@ -308,6 +319,7 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Even
 		if !open {
 			p = 0
 		}
+		previous := session
 		active := segmenter.Active()
 		phrase, err := segmenter.Push(window[:], p)
 		if err != nil {
@@ -330,7 +342,7 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Even
 		if !inputEnded && segmenter.Active() && s.Partials.offer(&segmenter) {
 			phrases.wake()
 		}
-		publish(phrase)
+		publish(phrase, previous)
 		return nil
 	}
 	err := s.Source.Capture(ctx, func(chunk []float32) error {
@@ -364,7 +376,7 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Even
 	if segmenter.Active() {
 		speech(speechEnd)
 	}
-	publish(segmenter.Flush())
+	publish(segmenter.Flush(), session)
 	return nil
 }
 
@@ -375,7 +387,8 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 	defer close(texts)
 	followsSkip := false
 	for {
-		phrase, skipped, draft := phrases.take(ctx)
+		audio, skipped, draft := phrases.take(ctx)
+		phrase := audio.samples
 		if ctx.Err() != nil {
 			if draft != nil {
 				s.Priority.finish(draft)
@@ -424,7 +437,7 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 		id := nextPhraseID.Add(1)
 		emit(Event{PhraseID: id, Kind: KindRecognized, Text: text, SourceLang: source, TargetLang: target})
 		select {
-		case texts <- result{id: id, original: text, settings: settings, followsSkip: followsSkip}:
+		case texts <- result{session: audio.session, id: id, original: text, settings: settings, followsSkip: followsSkip}:
 			followsSkip = false
 		case <-ctx.Done():
 			return context.Cause(ctx)
@@ -454,16 +467,29 @@ func translate(ctx context.Context, s Stages, texts <-chan result, translations 
 }
 
 // show reads translated phrases and emits merged events when phrases join a message.
-// With Send, it writes chatbox text and emits page, sent and error events.
+// With Send, it writes chatbox text and emits page, sent, unsent and error events.
 // It ends when input closes, cancellation takes effect or a display error other than a template error occurs.
 func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-chan result, emit func(Event)) error {
 	display := display{send: s.Send, emit: emit}
+	var session uint64
+	reset := func(next uint64) {
+		if next != session {
+			display.breakJoin()
+			session = next
+		}
+	}
 	var candidate revision
 	var ready []result
 	for {
 		var retry <-chan time.Time
 		if candidate.ctx != nil && phrases.pendingFinals.Load() == 0 {
-			due := display.tryPartial(candidate, s.TryPartial)
+			var due time.Time
+			s.Chatbox.withSession(candidate.ctx, candidate.session, func(ctx context.Context) {
+				reset(candidate.session)
+				draft := candidate
+				draft.ctx = ctx
+				due = display.tryPartial(draft, s.TryPartial)
+			})
 			if due.IsZero() {
 				candidate = revision{}
 			} else {
@@ -495,19 +521,27 @@ func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-ch
 			display.breakJoin()
 		}
 		var err error
-		if s.Send != nil && s.WaitForToken != nil {
+		if s.Send != nil && s.WaitForToken != nil && (s.Chatbox == nil || s.Chatbox.Enabled()) {
 			err = s.WaitForToken(ctx)
 			for range len(translations) {
 				ready = append(ready, <-translations)
 			}
 		}
 		n := 1
+		kind := KindSent
 		if err == nil {
-			n, err = display.write(ctx, ready)
+			started := s.Chatbox.withSession(ctx, r.session, func(pending context.Context) {
+				reset(r.session)
+				n, err = display.write(pending, ready)
+			})
+			if !started || (errors.Is(err, context.Canceled) && ctx.Err() == nil && r.session != s.Chatbox.current()) {
+				err = nil
+				kind = KindUnsent
+			}
 		}
 		phrases.pendingFinals.Add(-int32(n))
 		for _, item := range ready[:n] {
-			e := Event{PhraseID: item.id, Kind: KindSent, SourceLang: item.settings.SourceLang, TargetLang: item.settings.TargetLang}
+			e := Event{PhraseID: item.id, Kind: kind, SourceLang: item.settings.SourceLang, TargetLang: item.settings.TargetLang}
 			if err != nil {
 				if ctx.Err() != nil {
 					return context.Cause(ctx)

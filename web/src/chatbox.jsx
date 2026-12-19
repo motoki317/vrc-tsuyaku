@@ -127,6 +127,41 @@ function createPreview(app, box, template) {
   return { example, detail: () => (error()?.template === template() ? error().message : null), load };
 }
 
+export function ChatboxCheck({ app, heading }) {
+  const [pending, setPending] = createSignal(false),
+    [error, setError] = createSignal();
+  async function change(e) {
+    const input = e.currentTarget;
+    setPending(true);
+    setError(null);
+    try {
+      await app.update('chatbox/' + (input.checked ? 'on' : 'off'), { method: 'POST' });
+    } catch (err) {
+      setError(err);
+    } finally {
+      input.checked = app.state.chatbox;
+      setPending(false);
+    }
+  }
+  return (
+    <>
+      <label class="chatbox-check">
+        <input
+          type="checkbox"
+          aria-labelledby={heading}
+          disabled={pending()}
+          checked={app.state.chatbox}
+          onChange={change}
+        />
+        {!heading && app.t('label.chatbox')}
+      </label>
+      <span class="error-text" role="alert" hidden={!error()}>
+        {errorMessage(app.t, error())}
+      </span>
+    </>
+  );
+}
+
 export function Chatbox({ app }) {
   const box = () => app.settings().Chatbox;
   const saved = savedMark(app),
@@ -240,9 +275,12 @@ export function Chatbox({ app }) {
   };
   return (
     <>
-      <h2 class="sub-title" tabindex="-1">
-        {app.t('label.chatbox')}
-      </h2>
+      <div class="chatbox-heading">
+        <h2 id="chatbox-heading" class="sub-title" tabindex="-1">
+          {app.t('label.chatbox')}
+        </h2>
+        <ChatboxCheck app={app} heading="chatbox-heading" />
+      </div>
       <Address app={app} field={address} saved={addressSaved} />
       <div class="field-group">
         <div class="label-row">

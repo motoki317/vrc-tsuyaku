@@ -343,3 +343,17 @@ test.each(['address', 'template'])('navigation retries a refused %s without refo
   expect(writes).toHaveLength(2);
   expect(writes[1].body).toEqual(writes[0].body);
 });
+
+test('the heading check changes delivery without saving settings', async () => {
+  const box = document.querySelector('[aria-labelledby="chatbox-heading"]');
+  expect(box.checked).toBe(true);
+  const request = vi.fn(() => response({ ...state, chatbox: false }));
+  vi.stubGlobal('fetch', request);
+  box.click();
+  await settle();
+  expect(request).toHaveBeenCalledWith('/api/chatbox/off', expect.objectContaining({ method: 'POST' }));
+  expect(box.checked).toBe(false);
+  app.apply(state);
+  flush();
+  expect(box.checked).toBe(true);
+});

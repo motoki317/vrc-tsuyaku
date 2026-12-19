@@ -13,6 +13,7 @@ import (
 
 // Partials belongs to one flow. Its zero value disables speculative recognition.
 type Partials struct {
+	session   uint64
 	mu        sync.Mutex
 	enabled   bool
 	ctx       context.Context
@@ -53,12 +54,13 @@ func (p *Partials) end() {
 	p.clear()
 }
 
-func (p *Partials) begin(ctx context.Context, emit func(Event), pages chan revision) {
+func (p *Partials) begin(ctx context.Context, emit func(Event), pages chan revision, session uint64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.enabled {
 		p.ctx, p.cancel = context.WithCancel(ctx)
 		p.emit = emit
+		p.session = session
 		p.pages = pages
 	}
 }
@@ -122,7 +124,7 @@ func (p *Partials) replace(e Event, settings PhraseSettings) revision {
 	}
 	ctx, cancel := context.WithCancel(p.ctx)
 	p.supersede = cancel
-	r := revision{ctx, p.ctx.Done(), e, settings}
+	r := revision{p.session, ctx, p.ctx.Done(), e, settings}
 	if p.pages != nil {
 		offerLatest(p.pages, r)
 	}
@@ -138,6 +140,7 @@ func offerLatest(ch chan revision, r revision) {
 }
 
 type revision struct {
+	session    uint64
 	ctx        context.Context
 	phraseDone <-chan struct{}
 	event      Event
