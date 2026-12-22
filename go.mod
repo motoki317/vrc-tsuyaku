@@ -7,7 +7,7 @@ toolchain go1.27.5
 ignore ./web/node_modules
 
 require (
-	github.com/ebitengine/purego v0.9.0
+	github.com/ebitengine/purego v0.11.3
 	github.com/getcharzp/onnxruntime_purego v1.28.0
 	github.com/go-ole/go-ole v1.2.6
 	github.com/jfreymuth/pulse v0.1.1
