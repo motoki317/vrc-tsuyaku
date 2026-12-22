@@ -13,6 +13,7 @@ require (
 	github.com/jfreymuth/pulse v0.1.1
 	github.com/moutend/go-wca v0.3.0
 	go.yaml.in/yaml/v3 v3.0.6
+	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/mod v0.44.0
 	golang.org/x/sys v0.51.0
 	gonum.org/v1/gonum v0.18.0
