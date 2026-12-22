@@ -10,7 +10,7 @@ require (
 	github.com/ebitengine/purego v0.9.0
 	github.com/getcharzp/onnxruntime_purego v1.28.0
 	github.com/go-ole/go-ole v1.2.6
-	github.com/jfreymuth/pulse v0.1.1
+	github.com/jfreymuth/pulse v0.1.3
 	github.com/moutend/go-wca v0.3.0
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/mod v0.44.0
