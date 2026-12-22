@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@solidjs/web": "2.0.1",
-    "solid-js": "2.0.1"
+    "solid-js": "2.0.6"
   },
   "prettier": {
     "printWidth": 120,
