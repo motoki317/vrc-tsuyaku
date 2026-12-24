@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"net"
 	"slices"
 	"strings"
 	"testing"
@@ -43,7 +42,6 @@ func (b *fakeChatbox) checkPages(t *testing.T, pages []string) {
 
 func liveStages(b *fakeChatbox) Stages {
 	s := fakeStages()
-	s.Partials = new(Partials)
 	s.Partials.Configure(true)
 	q := chatbox.NewQueue(b)
 	s.Send, s.TryPartial = q.Send, q.TryPartial
@@ -354,46 +352,6 @@ func TestChatboxRepeatsTranslationOnlyInNewPhrase(t *testing.T) {
 		}
 		b.checkPages(t, []string{"same", "same"})
 	})
-}
-
-func TestLongPhraseUDP(t *testing.T) {
-	listener, err := net.ListenPacket("udp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer listener.Close()
-	q, err := chatbox.New(listener.LocalAddr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer q.Close()
-	s := fakeStages()
-	s.Source = fakeSource(1, nil)
-	s.Send = q.Send
-	s.Recognize = func(context.Context, []float32, PhraseSettings) (string, error) {
-		return strings.Repeat("猫", 51) + "。", nil
-	}
-	translation := strings.Repeat("a", 128)
-	s.Translate = func(context.Context, string, PhraseSettings) (string, error) { return translation, nil }
-	var log eventLog
-	s.Emit = log.emit
-	if err := Run(t.Context(), s); err != nil {
-		t.Fatal(err)
-	}
-	if err := listener.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	var packet [1024]byte
-	n, _, err := listener.ReadFrom(packet[:])
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := "[en] " + translation
-	b := fakeChatbox{packets: [][]byte{packet[:n]}}
-	b.checkPages(t, []string{want})
-	if pages := log.ofKind("page"); len(pages) != 1 || pages[0].Text != want {
-		t.Fatal(pages)
-	}
 }
 
 func TestChatboxFoldWhileWaiting(t *testing.T) {

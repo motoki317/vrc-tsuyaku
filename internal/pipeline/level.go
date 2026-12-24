@@ -104,9 +104,6 @@ func (l *leveler) ended() {
 }
 
 func amplifyPhrase(phrase []float32) {
-	if len(phrase) == 0 {
-		return
-	}
 	power, peak := measureLevel(phrase)
 	gainDB := min(phraseMaxGainDB, max(0, phraseTargetDB-powerDB(power)))
 	applyGain(phrase, phrase, gainDB, peak)

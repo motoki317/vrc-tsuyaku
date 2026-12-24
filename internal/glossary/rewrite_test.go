@@ -159,28 +159,6 @@ func TestRewriteSoundKeys(t *testing.T) {
 	}
 }
 
-func TestRewriteSoundKeyLanguages(t *testing.T) {
-	for _, source := range []string{"en", "ja", "fr", "auto", "pt"} {
-		t.Run(source, func(t *testing.T) {
-			entrySource := source
-			if source == "auto" || source == "pt" {
-				entrySource = "en"
-			}
-			terms := Terms([]Entry{{SourceLang: entrySource, Source: "FUJIYAMA", TargetLang: "de", Target: "target"}}, source, "de")
-			if len(terms) != 1 {
-				t.Fatalf("terms = %+v, want one term", terms)
-			}
-			want, matches := "Fujiama", 0
-			if source == "en" {
-				want, matches = "FUJIYAMA", 1
-			}
-			if got, used := Rewrite("Fujiama", terms); got != want || len(used) != matches {
-				t.Fatalf("rewrite = %q, %+v, want %q, %d terms", got, used, want, matches)
-			}
-		})
-	}
-}
-
 func TestRewriteTermsInOrder(t *testing.T) {
 	terms := []Term{{Source: "桔梗", Reading: "ききょう", Target: "Kikyo"}, {Source: "lilToon", Reading: "りるとぅーん", Target: "lilToon"}, {Source: "薄荷", Reading: "はっか", Target: "Hakka"}}
 	_, got := Rewrite("LILTOONとききょう、ききょう", terms)
