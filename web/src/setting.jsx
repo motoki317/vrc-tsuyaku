@@ -1,4 +1,5 @@
 import { createSignal, onCleanup } from 'solid-js';
+import { Icon } from './icon.jsx';
 
 export function savedMark(app) {
   const [mark, setMark] = createSignal('');
@@ -84,9 +85,7 @@ export function Saved({ app, id, field }) {
       aria-hidden="true"
       hidden={!field.mark()}
     >
-      <svg class="icon">
-        <use href="#i-check" />
-      </svg>
+      <Icon name="check" />
       <span>{app.t('state.saved')}</span>
     </span>
   );

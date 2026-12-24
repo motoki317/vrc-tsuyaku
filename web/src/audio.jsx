@@ -230,9 +230,7 @@ export function Audio({ app }) {
   );
   return (
     <>
-      <h2 class="sub-title" tabindex="-1">
-        {app.t('label.audio')}
-      </h2>
+      <h2 class="sub-title">{app.t('label.audio')}</h2>
       {flows.map(flow => (
         <section class="settings-group" aria-labelledby={'audio-' + flow + '-label'}>
           <h3 id={'audio-' + flow + '-label'}>{flowLabel(app, flow)}</h3>

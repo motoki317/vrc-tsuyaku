@@ -86,12 +86,8 @@ export function Translators({ app }) {
       <h3 class="label-row" id="translator-label">
         <span>{app.t('label.translator')}</span>
         <span class="shared" aria-hidden="true">
-          <svg class="icon">
-            <use href="#i-mic" />
-          </svg>
-          <svg class="icon">
-            <use href="#i-users" />
-          </svg>
+          <Icon name="mic" />
+          <Icon name="users" />
         </span>
         <Saved app={app} id="translator" field={saved} />
       </h3>

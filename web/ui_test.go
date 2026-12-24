@@ -38,7 +38,7 @@ func TestScriptSources(t *testing.T) {
 			t.Errorf("%s adds a history entry with %q, so Exit could not close the tab", name, m)
 		}
 		for _, m := range catalogKeyPattern.FindAllStringSubmatch(script, -1) {
-			// errorText completes this key with the server's code.
+			// eventError completes this key with the server's code.
 			if _, ok := en[m[1]]; !ok && m[1] != "error.code." {
 				t.Errorf("%s names %q, which the catalogs lack", name, m[1])
 			}

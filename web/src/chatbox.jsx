@@ -276,7 +276,7 @@ export function Chatbox({ app }) {
   return (
     <>
       <div class="chatbox-heading">
-        <h2 id="chatbox-heading" class="sub-title" tabindex="-1">
+        <h2 id="chatbox-heading" class="sub-title">
           {app.t('label.chatbox')}
         </h2>
         <ChatboxCheck app={app} heading="chatbox-heading" />

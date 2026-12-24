@@ -169,9 +169,7 @@ export function Models({ app, downloads: d, rows, all }) {
     );
   return (
     <>
-      <h2 class="sub-title" tabindex="-1">
-        {app.t('label.languagesModels')}
-      </h2>
+      <h2 class="sub-title">{app.t('label.languagesModels')}</h2>
       <p class="memory-total">
         <Icon name="memory-stick" />
         <span>{app.t('label.memoryTotal')}</span>

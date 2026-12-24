@@ -284,11 +284,7 @@ export function Frame({ app }) {
       </header>
       <div id="connection" class="connection" hidden={!app.reconnecting() || !!app.phase()}>
         <Icon name="wifi-off" />
-        <span class="spinner-slot" aria-hidden="true">
-          <svg class="icon spin">
-            <use href="#i-loader-circle" />
-          </svg>
-        </span>
+        <Icon name="loader-circle" extra="spin" />
         <span id="connection-text" role="status">
           {app.reconnecting() ? app.t('state.reconnecting') : ''}
         </span>
