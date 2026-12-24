@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -14,7 +13,6 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/chatbox"
 	"github.com/motoki317/vrc-tsuyaku/internal/config"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
-	"github.com/motoki317/vrc-tsuyaku/internal/translate"
 )
 
 func TestChatboxPreview(t *testing.T) {
@@ -211,17 +209,7 @@ func TestTemplateEditsAndErrorsKeepFlowRunning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.translator, err = translate.New(executable, "unused-model")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.translator.Start(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	a.translator = testTranslator(t)
 	input := make(chan struct{}, 1)
 	translating, release := make(chan struct{}), make(chan struct{})
 	a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {

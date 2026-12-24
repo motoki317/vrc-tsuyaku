@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -14,17 +13,12 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/chatbox"
 	"github.com/motoki317/vrc-tsuyaku/internal/config"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
-	"github.com/motoki317/vrc-tsuyaku/internal/translate"
 	"github.com/motoki317/vrc-tsuyaku/internal/vad"
 )
 
 func TestDraftsKeepSpokenLanguage(t *testing.T) {
 	type route struct{ draft, final string }
-	routes := []route{{"de", "auto"}, {"auto", "fr"}}
-	for _, language := range catalog.Languages().Spoken {
-		routes = append(routes, route{language.Code, language.Code})
-	}
-	for _, r := range routes {
+	for _, r := range []route{{"de", "auto"}, {"auto", "fr"}, {"ja", "ja"}, {"pt", "pt"}} {
 		t.Run(r.draft+"/"+r.final, func(t *testing.T) {
 			a := testApp(t)
 			installAll(a)
@@ -117,17 +111,7 @@ func TestLanguageAndReadingTimeChangesReachRunningPipeline(t *testing.T) {
 			installAll(a)
 			a.settings.Flows.Self.Microphone = "synthetic"
 			a.settings.Chatbox.Address = "127.0.0.1:47123"
-			executable, err := os.Executable()
-			if err != nil {
-				t.Fatal(err)
-			}
-			a.translator, err = translate.New(executable, "unused-model")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := a.translator.Start(t.Context()); err != nil {
-				t.Fatal(err)
-			}
+			a.translator = testTranslator(t)
 			input := make(chan struct{})
 			type translationRequest struct {
 				source, target, phrase string

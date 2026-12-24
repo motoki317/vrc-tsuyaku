@@ -106,7 +106,7 @@ func (m *Manager) prepare(ctx context.Context, work *os.Root, a catalog.Artifact
 	}
 	defer files.Close()
 	verified := make(map[string]verifiedFile)
-	p := Progress{ArtifactID: a.ID, Phase: PhaseDownload}
+	p := Progress{Phase: PhaseDownload}
 	for _, s := range a.Sources {
 		p.Total += s.Size
 	}

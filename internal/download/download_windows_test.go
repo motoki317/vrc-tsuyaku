@@ -74,10 +74,9 @@ func TestInstallWithOpenChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer windows.CloseHandle(handle)
-	installed := false
-	err = m.install(context.Background(), a, func(p Progress) { installed = installed || p.Phase == "installed" })
-	if err == nil || errors.Is(err, ErrCleanup) || installed {
-		t.Fatalf("open child should prevent publication: %v, event %v", err, installed)
+	err = m.install(context.Background(), a, nil)
+	if err == nil || errors.Is(err, ErrCleanup) {
+		t.Fatalf("open child should prevent publication: %v", err)
 	}
 	if string(installedBytes(t, m)) != "old" {
 		t.Fatal("old installation changed")

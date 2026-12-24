@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -22,7 +21,6 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 	"github.com/motoki317/vrc-tsuyaku/internal/glossary"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
-	"github.com/motoki317/vrc-tsuyaku/internal/translate"
 )
 
 func TestEventStreamExit(t *testing.T) {
@@ -484,17 +482,7 @@ func TestExitFlushesBeforeCancellation(t *testing.T) {
 
 func TestExitCancelsActiveWork(t *testing.T) {
 	a, starts := pendingDownloadApp(t)
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.translator, err = translate.New(executable, "unused-model")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.translator.Start(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	a.translator = testTranslator(t)
 	a.startEnabled()
 	waitFor(t, func() bool { return starts.Load() == 2 })
 	state := a.artifacts[catalog.Haas]

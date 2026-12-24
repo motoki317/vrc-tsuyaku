@@ -54,11 +54,10 @@ type Source struct {
 }
 
 // Artifact describes a complete installation. A nonempty AcceptanceKey must be
-// present in saved settings before download or use. Languages uses the codes in translation.go.
+// present in saved settings before download or use.
 type Artifact struct {
 	ID, Name, AcceptanceKey string
 	MemoryBytes             int64
-	Languages               []string
 	Licenses                []License
 	Sources                 []Source
 }
@@ -84,7 +83,6 @@ func Lookup(id, goos string) (Artifact, error) {
 	}
 	a := e.Artifact
 	a.ID = id
-	a.Languages = slices.Clone(a.Languages)
 	a.Licenses = slices.Clone(a.Licenses)
 	if e.platforms != nil {
 		a.Sources = e.platforms[goos].Sources

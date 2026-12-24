@@ -91,7 +91,7 @@ func instanceRows(infos []instance.Info, previous []instanceRow) []instanceRow {
 }
 
 func (a *app) watchInstances() {
-	a.instanceWG.Go(func() {
+	a.background.Go(func() {
 		ticker := time.NewTicker(a.instancePoll)
 		defer ticker.Stop()
 		lastError := ""
@@ -192,7 +192,7 @@ func (a *app) stopInstance(slot int) error {
 		row.State, row.Error, row.Code = instanceRowStopping, "", ""
 		a.instance.Others[i] = row
 		a.emit("", kindState, string(instanceWaiting))
-		a.instanceWG.Go(func() { a.stopOther(row) })
+		a.background.Go(func() { a.stopOther(row) })
 		return nil
 	}
 	return errInstanceNotFound

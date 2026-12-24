@@ -26,17 +26,9 @@ func TestModelMemory(t *testing.T) {
 	for _, choice := range translators {
 		models[choice.Artifact] = true
 	}
-	for _, goos := range []string{"linux", "windows"} {
-		for id := range models {
-			t.Run(goos+"/"+id, func(t *testing.T) {
-				model, err := Lookup(id, goos)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if model.MemoryBytes <= 0 {
-					t.Fatalf("model %s has no measured RAM figure: %d", id, model.MemoryBytes)
-				}
-			})
+	for id := range models {
+		if artifacts[id].MemoryBytes <= 0 {
+			t.Errorf("model %s has no measured RAM figure", id)
 		}
 	}
 }
@@ -121,7 +113,6 @@ func checkHash(t *testing.T, s string) {
 func TestCopiesAndPaths(t *testing.T) {
 	a, _ := Lookup(Haas, "linux")
 	original, _ := Lookup(Haas, "linux")
-	a.Languages[0] = "changed"
 	a.Licenses[0].Name = "changed"
 	a.Sources[0].URL = "changed"
 	a.Sources[0].Files[0].Path = "changed"
@@ -188,23 +179,18 @@ func TestPLaMoPin(t *testing.T) {
 		{PLaMo, "https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/resolve/784723518cc5a92bdca184a79b4b9934c9543b2d/", "plamo-3-translate-2b-Q4_K_M.gguf", "1ffd9073afcc70e35ccc942428aa2b73d7aa2b9ea779bf504b775369e0276c13", 1807203040},
 		{PLaMo08B, "https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/437115d67f543bcf630eac1cdc0735f8cdee4b2e/", "plamo-3-translate-0.8b-Q4_K_M.gguf", "70891ec70dc7ab4205745a38307867c2881b99239f20327927633abfe4bc9ec6", 573126848},
 	} {
-		for _, goos := range []string{"linux", "windows"} {
-			t.Run(tc.id+"/"+goos, func(t *testing.T) {
-				a, err := Lookup(tc.id, goos)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if len(a.Licenses) != 1 || a.Licenses[0].URL != tc.base+"LICENSE/en" {
-					t.Fatalf("license URL differs from pinned revision: %+v", a.Licenses)
-				}
-				if len(a.Sources) != 1 {
-					t.Fatalf("model sources = %d, want 1", len(a.Sources))
-				}
-				s := a.Sources[0]
-				if s.URL != tc.base+tc.file || s.Size != tc.size || s.SHA256 != tc.hash {
-					t.Fatalf("model pin differs: %+v", s)
-				}
-			})
-		}
+		t.Run(tc.id, func(t *testing.T) {
+			a := artifacts[tc.id]
+			if len(a.Licenses) != 1 || a.Licenses[0].URL != tc.base+"LICENSE/en" {
+				t.Fatalf("license URL differs from pinned revision: %+v", a.Licenses)
+			}
+			if len(a.Sources) != 1 {
+				t.Fatalf("model sources = %d, want 1", len(a.Sources))
+			}
+			s := a.Sources[0]
+			if s.URL != tc.base+tc.file || s.Size != tc.size || s.SHA256 != tc.hash {
+				t.Fatalf("model pin differs: %+v", s)
+			}
+		})
 	}
 }

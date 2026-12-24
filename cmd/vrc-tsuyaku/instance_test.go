@@ -338,7 +338,7 @@ func TestInstanceStopRequiresSameNonemptyHost(t *testing.T) {
 				t.Cleanup(func() { http.DefaultTransport = original })
 				started := time.Now()
 				instanceRequest(t, a, "/api/instance/stop/0", http.StatusAccepted)
-				a.instanceWG.Wait()
+				a.background.Wait()
 				if got := instanceSnapshot(t, a).Others[0]; got.State != "" || got.Code != errcode.InstanceNotStopped || got.Error == "" || got.Host != hosts.other {
 					t.Fatalf("stop on another or unknown host = %+v", got)
 				}
@@ -354,7 +354,15 @@ func TestInstanceStopGraceIncludesExitRequest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a, other := waitingApp(t, "http://127.0.0.1:50000/", 4242)
 		original := http.DefaultTransport
-		http.DefaultTransport = updateTransport(func(*http.Request) (*http.Response, error) {
+		requests := 0
+		http.DefaultTransport = updateTransport(func(r *http.Request) (*http.Response, error) {
+			requests++
+			if deadline, ok := r.Context().Deadline(); !ok || time.Until(deadline) != 5*time.Second {
+				t.Errorf("exit request has no 5 s timeout: %v, %t", deadline, ok)
+			}
+			if r.Method != "POST" || r.URL.String() != "http://127.0.0.1:50000/api/exit" {
+				t.Errorf("exit request = %s %s", r.Method, r.URL)
+			}
 			time.Sleep(4 * time.Second)
 			return nil, errors.New("slow exit request failed")
 		})
@@ -367,7 +375,10 @@ func TestInstanceStopGraceIncludesExitRequest(t *testing.T) {
 			return other.Close()
 		}
 		instanceRequest(t, a, "/api/instance/stop/0", http.StatusAccepted)
-		a.instanceWG.Wait()
+		a.background.Wait()
+		if requests != 1 {
+			t.Fatalf("exit requests = %d, want 1", requests)
+		}
 		if killedAfter != 10*time.Second {
 			t.Fatalf("kill after %v, want 10 s including the exit request", killedAfter)
 		}
@@ -496,7 +507,7 @@ func TestInstanceStopSlotReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	close(respond)
-	a.instanceWG.Wait()
+	a.background.Wait()
 	rows := instanceSnapshot(t, a).Others
 	if len(rows) != 1 || rows[0].Slot != 0 || rows[0].PID != 4243 || rows[0].State != "" || rows[0].Error != "" || rows[0].Code != "" {
 		t.Fatalf("replacement inherited old row state: %+v", rows)
@@ -509,7 +520,7 @@ func TestInstanceStopCancellation(t *testing.T) {
 	instanceRequest(t, a, "/api/instance/stop/0", http.StatusAccepted)
 	a.cancel()
 	done := make(chan struct{})
-	go func() { a.instanceWG.Wait(); close(done) }()
+	go func() { a.background.Wait(); close(done) }()
 	select {
 	case <-done:
 	case <-time.After(time.Second):
@@ -532,32 +543,6 @@ func TestInstanceURL(t *testing.T) {
 		if instanceURL(url) {
 			t.Errorf("accepted non-loopback URL %q", url)
 		}
-	}
-}
-
-func TestInstanceExitRequestTimeoutAndFailure(t *testing.T) {
-	original := http.DefaultTransport
-	transport := original.(*http.Transport).Clone()
-	var posts atomic.Int32
-	transport.RegisterProtocol("http", updateTransport(func(r *http.Request) (*http.Response, error) {
-		deadline, ok := r.Context().Deadline()
-		if !ok || time.Until(deadline) <= 0 || time.Until(deadline) > 5*time.Second {
-			t.Errorf("exit request has no 5 s timeout: %v, %t", deadline, ok)
-		}
-		if r.Method != "POST" || r.URL.String() != "http://127.0.0.1:50000/api/exit" {
-			t.Errorf("exit request = %s %s", r.Method, r.URL)
-		}
-		posts.Add(1)
-		return nil, errors.New("synthetic request failure")
-	}))
-	http.DefaultTransport = transport
-	t.Cleanup(func() { http.DefaultTransport = original; transport.CloseIdleConnections() })
-	a, other := waitingApp(t, "http://127.0.0.1:50000/", 4242)
-	a.kill = func(int) error { return other.Close() }
-	instanceRequest(t, a, "/api/instance/stop/0", http.StatusAccepted)
-	waitFor(t, func() bool { return instanceSnapshot(t, a).State == "" })
-	if posts.Load() != 1 {
-		t.Fatal("exit request did not run exactly once")
 	}
 }
 

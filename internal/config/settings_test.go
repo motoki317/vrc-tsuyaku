@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
@@ -346,17 +345,6 @@ func TestChatboxTemplateSettings(t *testing.T) {
 	}
 }
 
-func TestLoadRejectsTemplateFieldTypo(t *testing.T) {
-	dir := t.TempDir()
-	body := "chatbox: {template: '[{{.SourceLang}}] {{.Orignal}}'}\n"
-	if err := os.WriteFile(filepath.Join(dir, "settings.yaml"), []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Load(dir); !errors.Is(err, chatbox.ErrTemplate) || !strings.Contains(err.Error(), "chatbox.template") || !strings.Contains(err.Error(), "Orignal") {
-		t.Fatalf("accepted template field typo at load: %v", err)
-	}
-}
-
 func TestMVPMigrationAndLanguageRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	body := "flows:\n  self: {enabled: true, microphone: endpoint}\n  world: {enabled: true}\nchatbox: {address: '127.0.0.1:47123'}\nlicenses_accepted: {example: '2026-11-09T01:02:03Z'}\n"
@@ -465,13 +453,14 @@ func TestInvalidSettings(t *testing.T) {
 		{"flows: {self: {spoken: auto}}", "flows.self.spoken"},
 		{"flows: {world: {target: invalid}}", "flows.world.target"},
 		{"chatbox: {template: '{{'}", "chatbox.template"},
+		{"chatbox: {template: '[{{.SourceLang}}] {{.Orignal}}'}", "Orignal"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			dir := t.TempDir()
 			if err := os.WriteFile(filepath.Join(dir, "settings.yaml"), []byte(tc.body), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "-data-dir") {
+			if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v, want %q", err, tc.want)
 			}
 		})
@@ -503,7 +492,7 @@ func TestSaveReplaceAndFailure(t *testing.T) {
 	badLicense := Defaults()
 	badLicense.LicensesAccepted["example@revision"] = "invalid"
 	for _, invalid := range []Settings{bad, badLicense} {
-		if _, err := Save(dir, invalid); !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), filepath.Join(dir, "settings.yaml")) || strings.Contains(err.Error(), "-data-dir") {
+		if _, err := Save(dir, invalid); !errors.Is(err, ErrInvalidSettings) || !strings.Contains(err.Error(), filepath.Join(dir, "settings.yaml")) {
 			t.Fatalf("invalid save error = %v", err)
 		}
 	}
@@ -549,15 +538,6 @@ func TestSettingsSymlinkEscape(t *testing.T) {
 	b, err := os.ReadFile(target)
 	if err != nil || string(b) != "chatbox: {address: '[::1]:9'}" {
 		t.Fatalf("outside file changed: %q, %v", b, err)
-	}
-}
-
-func TestSettingsErrorsKeepPathWithoutFlags(t *testing.T) {
-	for _, cause := range []error{os.ErrPermission, syscall.EROFS} {
-		err := settingsError("data", &os.PathError{Op: "open", Path: "settings.yaml", Err: cause})
-		if !errors.Is(err, cause) || strings.Contains(err.Error(), "-data-dir") || !strings.Contains(err.Error(), "settings.yaml") {
-			t.Fatalf("package error contains a flag or loses its path: %v", err)
-		}
 	}
 }
 

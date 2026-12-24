@@ -14,8 +14,7 @@ const eventHistorySize = 256
 
 const (
 	// kindState carries the new flow or instance state, with empty text when the instance starts.
-	kindState pipeline.Kind = "state"
-	// kindSettings carries whether the app saved settings, loaded an external edit, or changed settings only in memory.
+	kindState    pipeline.Kind = "state"
 	kindSettings pipeline.Kind = "settings"
 	kindChatbox  pipeline.Kind = "chatbox"
 	// kindDownload tells the page to read the state of the downloads again.
@@ -27,10 +26,9 @@ const (
 )
 
 type event struct {
-	ID        uint64      `json:"id"`
-	Time      time.Time   `json:"time"`
-	Flow      config.Flow `json:"flow,omitempty"`
-	Operation flowAction  `json:"operation,omitempty"`
+	ID   uint64      `json:"id"`
+	Time time.Time   `json:"time"`
+	Flow config.Flow `json:"flow,omitempty"`
 	pipeline.Event
 }
 
@@ -45,17 +43,13 @@ type events struct {
 	changed chan struct{}
 }
 
-func (b *events) publish(flow config.Flow, e pipeline.Event) {
-	b.publishEvent(event{Flow: flow, Event: e})
-}
-
-func (b *events) publishEvent(e event) {
-	if e.Kind == pipeline.KindError && e.Code == "" {
-		e.Code = errcode.Unknown
+func (b *events) publish(flow config.Flow, content pipeline.Event) {
+	if content.Kind == pipeline.KindError && content.Code == "" {
+		content.Code = errcode.Unknown
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	e.Time = time.Now()
+	e := event{Time: time.Now(), Flow: flow, Event: content}
 	if e.Kind == pipeline.KindPartial || e.Kind == kindDownload {
 		if b.latest == nil {
 			b.latest = make(map[config.Flow]event)

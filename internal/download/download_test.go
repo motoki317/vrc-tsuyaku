@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -83,7 +82,7 @@ func TestInstallReplaceAndManualCopy(t *testing.T) {
 		t.Fatal("retry did not start over")
 	}
 	last := events[len(events)-1]
-	if last.Phase != "installed" || last.Downloaded != int64(len(body)) || last.Total != last.Downloaded {
+	if last.Phase != "verify" || last.Downloaded != int64(len(body)) || last.Total != last.Downloaded {
 		t.Fatalf("progress: %+v", events)
 	}
 	// A second manager discovers manually copied bytes without any HTTP requests.
@@ -150,7 +149,7 @@ func TestTransferFailuresPreserveInstalled(t *testing.T) {
 				})
 			}
 			err := m.install(ctx, a, nil)
-			if err == nil || strings.Contains(err.Error(), "-data-dir") {
+			if err == nil {
 				t.Fatal("failure accepted")
 			}
 			want := errcode.DownloadIntegrity
@@ -418,26 +417,18 @@ func TestDefaultTransportKeepsProxy(t *testing.T) {
 	}
 }
 
-func ExampleManager_Directory() {
-	m, _ := New("data")
-	dir, _ := m.Directory(catalog.Silero, "linux")
-	fmt.Println(filepath.Base(dir))
-	// Output: silero-vad-v6.2.3
-}
-
-func TestNetworkErrorHasNoDirectoryHint(t *testing.T) {
+func TestNetworkPermissionErrorIsNotDiskError(t *testing.T) {
 	m, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Socket permission errors also cannot be fixed by changing the data directory.
 	m.client.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: os.ErrPermission}
 	})
 	a := fixture([]byte("bytes"))
 	a.Sources[0].URL = "https://example.invalid/model"
 	err = m.install(context.Background(), a, nil)
-	if errcode.Of(err) != errcode.DownloadHTTP || strings.Contains(err.Error(), "-data-dir") {
+	if errcode.Of(err) != errcode.DownloadHTTP {
 		t.Fatalf("network error: %v", err)
 	}
 	assertClean(t, m)

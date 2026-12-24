@@ -161,7 +161,7 @@ func (a *app) prepareArtifact(id string, expected artifactStatus, accept bool) e
 		a.mu.Unlock()
 	}
 	if expected == artifactInstalled {
-		a.emit("", kindSettings, string(settingsSaved))
+		a.emit("", kindSettings, "")
 		a.startWaitingFlows()
 		return nil
 	}
@@ -221,7 +221,7 @@ func (a *app) startWaitingFlows() {
 	if a.settingsError == "" && a.ctx.Err() == nil {
 		for _, name := range config.FlowNames() {
 			status := a.flows[name].status
-			if s.Flows.Enabled(name) && !status.active() && status.waitingForModel() && a.checkStart(name, s) == nil {
+			if s.Flows.Enabled(name) && status.waitingForModel() && a.checkStart(name, s) == nil {
 				waiting = append(waiting, name)
 			}
 		}
