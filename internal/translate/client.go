@@ -9,10 +9,14 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
 	"github.com/motoki317/vrc-tsuyaku/internal/glossary"
 )
+
+// A slow PC can need tens of seconds after a cold start. A later answer no longer helps the conversation.
+const translationTimeout = time.Minute
 
 type chatMessage struct {
 	Role    string `json:"role"`
@@ -27,6 +31,7 @@ type chatMessage struct {
 // trimming. It skips the append if either text contains reserved PLaMo markup.
 // A change in source or target language clears the history before the request.
 // Translate rejects empty and whitespace-only phrases.
+// A server that hangs returns an error after translationTimeout.
 // A response that reaches the token limit returns an error instead of partial text.
 // An empty source omits source_lang so that PLaMo detects the input language.
 func (s *Supervisor) Translate(ctx context.Context, source, target, phrase string, terms []glossary.Term, history *History) (string, error) {
@@ -39,6 +44,8 @@ func (s *Supervisor) Translate(ctx context.Context, source, target, phrase strin
 	if !catalog.IsTarget(target) {
 		return "", fmt.Errorf("unsupported translation target %q", target)
 	}
+	ctx, cancel := context.WithTimeout(ctx, translationTimeout)
+	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
