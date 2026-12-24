@@ -81,7 +81,7 @@ export function createClient() {
       response = await fetch('/api/' + path, {
         signal: lifetime.signal,
         ...options,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...options?.headers },
       });
     } catch (cause) {
       if (!lifetime.signal.aborted) setReconnecting(true);
@@ -171,7 +171,8 @@ export function createClient() {
         discard();
         return false;
       }
-      await update('settings', { method: 'PUT', body: JSON.stringify(next) }, () => {
+      const headers = { 'If-Match': state.settingsETag };
+      await update('settings', { method: 'PUT', headers, body: JSON.stringify(next) }, () => {
         const latest = structuredClone(snapshot(state.settings));
         change(latest);
         apply({ ...snapshot(state), settings: latest });

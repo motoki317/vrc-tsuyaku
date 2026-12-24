@@ -37,7 +37,8 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("GET /api/microphones", a.handleMicrophones)
 	mux.HandleFunc("POST /api/chatbox/preview", a.handleChatboxPreview)
 	mux.HandleFunc("POST /api/chatbox/{action}", a.handleChatbox)
-	// Save a complete settings object. Return 409 with settings_changed if settings.yaml changed on disk.
+	// Save a complete settings object. Return 409 with settings_changed if settings.yaml changed
+	// on disk or if the If-Match header differs from the state's settingsETag.
 	mux.HandleFunc("PUT /api/settings", a.handleSaveSettings)
 	// Save the self or world flow's enabled state and start or stop it. A start with missing downloads returns 409.
 	mux.HandleFunc("POST /api/flows/{name}/{action}", a.handleChangeFlow)
@@ -207,7 +208,7 @@ func (a *app) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		apiError(w, err, http.StatusBadRequest)
 		return
 	}
-	if err := a.saveSettings(s); err != nil {
+	if err := a.saveSettings(s, r.Header.Get("If-Match")); err != nil {
 		status := http.StatusInternalServerError
 		if errcode.Of(err) == errcode.SettingsChanged {
 			status = http.StatusConflict

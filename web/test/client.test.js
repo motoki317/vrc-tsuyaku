@@ -181,6 +181,7 @@ test('a discarded queued address does not send a PUT before its replacement', as
 test('a settings conflict retries the edit over the latest saved settings', async () => {
   const pushed = fixture();
   pushed.settings.Flows.World.Spoken = 'en';
+  pushed.settingsETag = '"newer"';
   request
     .mockResolvedValueOnce(response({ code: 'settings_changed' }, 409))
     .mockResolvedValueOnce(response(pushed))
@@ -192,6 +193,7 @@ test('a settings conflict retries the edit over the latest saved settings', asyn
     .save();
   flush();
   expect(app.settings()).toEqual({ ...pushed.settings, UI: { Language: 'ja' } });
+  expect(request.mock.calls.map(([, opts]) => opts.headers['If-Match'])).toEqual(['"saved"', undefined, '"newer"']);
 });
 
 test('a stale GET cannot replace an accepted save', async () => {

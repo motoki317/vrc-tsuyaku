@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -162,7 +163,7 @@ func TestEmptyGlossaryPageSave(t *testing.T) {
 			a := testApp(t)
 			s := cloneSettings(a.settings)
 			s.Glossary = []glossary.Entry{{SourceLang: "ja", Source: "マヌカ", TargetLang: "en", Target: "Manuka"}}
-			if err := a.saveSettings(s); err != nil {
+			if err := a.saveSettings(s, ""); err != nil {
 				t.Fatal(err)
 			}
 			body, err := json.Marshal(config.Defaults())
@@ -256,7 +257,7 @@ func TestAppSettingsWritesDoNotReload(t *testing.T) {
 	}
 	s := cloneSettings(a.settings)
 	s.UI.Language = "ja"
-	if err := a.saveSettings(s); err != nil {
+	if err := a.saveSettings(s, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.changeFlow("self", "stop"); err != nil {
@@ -491,5 +492,51 @@ func TestConflictingSettingsPutAfterCancellation(t *testing.T) {
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != external {
 		t.Fatal("stale PUT replaced the external edit", string(data), err)
+	}
+}
+
+func TestStalePageCannotOverwriteNewerSettings(t *testing.T) {
+	a := testApp(t)
+	type page struct {
+		Settings     config.Settings `json:"settings"`
+		SettingsETag string          `json:"settingsETag"`
+	}
+	read := func(w *httptest.ResponseRecorder) (p page) {
+		t.Helper()
+		if err := json.Unmarshal(w.Body.Bytes(), &p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	save := func(p page) *httptest.ResponseRecorder {
+		t.Helper()
+		body, err := json.Marshal(p.Settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := localRequest("PUT", "/api/settings", string(body))
+		r.Header.Set("If-Match", p.SettingsETag)
+		w := httptest.NewRecorder()
+		a.handler().ServeHTTP(w, r)
+		return w
+	}
+	old := read(request(a, "GET", "/api/state", ""))
+	newer := old
+	newer.Settings.Chatbox.Address = "127.0.0.1:9001"
+	saved := save(newer)
+	if saved.Code != http.StatusOK {
+		t.Fatal(saved.Code, saved.Body)
+	}
+	old.Settings.UI.Language = "ja"
+	if w := save(old); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), string(errcode.SettingsChanged)) {
+		t.Fatalf("a save from an old page: %d %s", w.Code, w.Body)
+	}
+	if a.settings.Chatbox.Address != "127.0.0.1:9001" {
+		t.Fatalf("an old page reset the address to %s", a.settings.Chatbox.Address)
+	}
+	current := read(saved)
+	current.Settings.UI.Language = "ja"
+	if w := save(current); w.Code != http.StatusOK || a.settings.UI.Language != "ja" {
+		t.Fatalf("a save based on the latest settings: %d %s", w.Code, w.Body)
 	}
 }

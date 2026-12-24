@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"slices"
@@ -118,7 +120,14 @@ func cloneSettings(s config.Settings) config.Settings {
 	return s
 }
 
-func (a *app) saveSettings(s config.Settings) error {
+// settingsETag also differs after a flow switch, which costs the page one more read before it saves.
+func settingsETag(s config.Settings) string {
+	data, _ := json.Marshal(s)
+	return fmt.Sprintf(`"%x"`, sha256.Sum256(data))
+}
+
+// saveSettings takes the ETag of the settings that the change is based on. An empty one skips that check.
+func (a *app) saveSettings(s config.Settings, basedOn string) error {
 	a.operations.Lock()
 	defer a.operations.Unlock()
 	stamp := a.statSettings()
@@ -129,6 +138,12 @@ func (a *app) saveSettings(s config.Settings) error {
 	}
 	if err != nil {
 		return err
+	}
+	a.mu.Lock()
+	current := settingsETag(a.settings)
+	a.mu.Unlock()
+	if basedOn != "" && basedOn != current {
+		return errcode.With(errcode.SettingsChanged, errors.New("settings changed in another page: reload and retry"))
 	}
 	s = a.preserveControls(s)
 	if err := a.writeSettings(s); err != nil {

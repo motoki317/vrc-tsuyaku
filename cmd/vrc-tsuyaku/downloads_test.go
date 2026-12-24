@@ -241,7 +241,7 @@ func TestLanguageChangeStartsAfterRecognizerDownload(t *testing.T) {
 			} else {
 				s.Flows.World.Spoken = spoken
 			}
-			if err := a.saveSettings(s); err != nil {
+			if err := a.saveSettings(s, ""); err != nil {
 				t.Fatal(err)
 			}
 			if got := a.flows[config.Flow(flow)].status; got.Code != errcode.MissingDownloads || got.State != "error" {
