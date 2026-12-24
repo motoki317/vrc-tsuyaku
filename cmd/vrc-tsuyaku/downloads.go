@@ -33,7 +33,10 @@ type artifactState struct {
 	Code     errcode.Code      `json:"code,omitempty"`
 }
 
-var errArtifactInUse = errors.New("artifact is in use")
+var (
+	errArtifactInUse   = errors.New("artifact is in use")
+	errLicenseRequired = errcode.With(errcode.LicenseRequired, errors.New("license acceptance required"))
+)
 
 func (a *app) deleteDownload(id string) error {
 	a.operations.Lock()
@@ -120,18 +123,19 @@ func (a *app) prepareArtifact(id string, expected artifactStatus, accept bool) e
 		return fmt.Errorf("artifact %s is %s", id, state.State)
 	}
 	if key := state.Artifact.AcceptanceKey; key != "" {
-		if accept && s.LicensesAccepted[key] == "" {
-			s.LicensesAccepted[key] = time.Now().UTC().Format(time.RFC3339)
-			if err := a.writeSettings(s); err != nil {
-				return err
-			}
-			a.mu.Lock()
-			a.settings = s
-			a.mu.Unlock()
-		}
 		if s.LicensesAccepted[key] == "" {
-			return download.ErrLicenseRequired
+			if !accept {
+				return errLicenseRequired
+			}
+			s.LicensesAccepted[key] = time.Now().UTC().Format(time.RFC3339)
 		}
+		// Write a known acceptance too: an external edit can drop it from the file while the app runs.
+		if err := a.writeSettings(s); err != nil {
+			return err
+		}
+		a.mu.Lock()
+		a.settings = s
+		a.mu.Unlock()
 	}
 	if expected == artifactInstalled {
 		a.emit("", kindSettings, string(settingsSaved))
