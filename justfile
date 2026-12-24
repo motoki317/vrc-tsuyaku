@@ -31,8 +31,8 @@ build: web
     mkdir -p dist
     go build -o dist/ ./...
 
-# Copy licenses for other code into cmd/vrc-tsuyaku/notices/other/ by hand and record each origin in SOURCE.
-# Refresh the license texts embedded in the executable after a dependency change.
+# Copy the licenses of npm packages into cmd/vrc-tsuyaku/notices/npm/ and of adapted code into notices/other/ by hand.
+# Refresh the embedded license texts after adding a Go module, or when a module's license changes.
 notices:
     go run ./internal/notices
 
