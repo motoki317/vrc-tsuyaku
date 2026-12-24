@@ -8,7 +8,7 @@ Choose a spoken language for each voice. Both use the same translation model.
 |---|---|
 | Japanese | [Haas-ja-v1.5](https://huggingface.co/third-intelligence/Haas-ja-v1.5) |
 | English | [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) |
-| Other spoken languages | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) |
+| Bulgarian, Croatian, Dutch, Estonian, French, German, Hungarian, Italian, Latvian, Lithuanian, Polish, Portuguese, Russian, Slovak, Slovenian, Spanish, Swedish | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) |
 | Detect (Others’ voices only) | Parakeet TDT 0.6B v3 |
 
 **Detect skips Japanese.** Select Japanese instead. Detect also recognizes Czech, Danish, Finnish, Greek, Maltese, Romanian and Ukrainian.

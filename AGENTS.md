@@ -20,10 +20,10 @@
 
 ## Docs
 
-- `docs/` is the source of the site at https://vrc-tsuyaku.toki317.dev (VitePress, `docs/.vitepress/config.mts`). `README.md` carries the tagline and lead of `docs/index.md` and links to the site.
+- `docs/` is the source of the site at https://vrc-tsuyaku.toki317.dev (VitePress, `docs/.vitepress/config.mts`). `README.md` carries the tagline, picture and lead of `docs/index.md`, the shortest Windows start, and links to the site.
 - The sidebar runs in this order: Install, Settings, How it works (what the app does with your voice and why) and Development. Settings has one page per section of the app's Settings screen, in the screen's order, and `docs/settings/index.md` holds what they share. Siblings at each level are of one kind and named in the reader's words.
 - One topic, one page. A page starts with the task, then lists its settings in dictionary-style sections named as in the UI. Other pages link to that section instead of restating a setting.
-- `docs/install.md` is the only quick start. The release notes link to it instead of repeating it.
+- `docs/install.md` is the only complete quick start. The release notes link to it instead of repeating it.
 - Every page in `docs/` has a Japanese counterpart at the same path under `docs/ja/`, updated in the same PR, and Japanese text goes through gemini-rewrite.
 - Pages hold only what happens outside the web UI or what the web UI cannot show. Link to vendor docs, such as VRChat's, for facts they own. Use a screenshot of the real UI, 1200 pixels wide, where a picture says it, and crop it to what the text explains.
 - Write only what a user needs to use the app, and show it with a screenshot, a diagram, or structure before text. Cut measurement setups, per-case tables, and test environment names. Memory and disk use stand alone, and a rough speed guide names only the CPU model.

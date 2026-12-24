@@ -11,7 +11,7 @@ nix develop -c just build
 ./dist/vrc-tsuyaku -data-dir ~/vrc-tsuyaku-data
 ```
 
-Nixを使わない場合は、LinuxまたはWindowsにGo 1.26以降とNode.js 24をインストールし、ページと実行ファイルをビルドします。
+Nixを使わない場合は、LinuxまたはWindowsにGo 1.26以降とNode.js 26をインストールし、ページと実行ファイルをビルドします。
 
 ```sh
 npm --prefix web ci --ignore-scripts

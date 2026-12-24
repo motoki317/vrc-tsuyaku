@@ -8,7 +8,7 @@
 |---|---|
 | 日本語 | [Haas-ja-v1.5](https://huggingface.co/third-intelligence/Haas-ja-v1.5) |
 | 英語 | [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) |
-| その他の言語 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) |
+| イタリア語、エストニア語、オランダ語、クロアチア語、スウェーデン語、スペイン語、スロバキア語、スロベニア語、ドイツ語、ハンガリー語、フランス語、ブルガリア語、ポーランド語、ポルトガル語、ラトビア語、リトアニア語、ロシア語 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) |
 | 自動判定（「相手の声」のみ） | Parakeet TDT 0.6B v3 |
 
 **「自動判定」は日本語を認識しません。**「日本語」を選んでください。「自動判定」ではチェコ語、デンマーク語、フィンランド語、ギリシャ語、マルタ語、ルーマニア語、ウクライナ語も認識できます。
