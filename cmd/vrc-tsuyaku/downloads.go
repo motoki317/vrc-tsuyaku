@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"runtime"
 	"slices"
 	"time"
@@ -37,6 +38,28 @@ var (
 	errArtifactInUse   = errors.New("artifact is in use")
 	errLicenseRequired = errcode.With(errcode.LicenseRequired, errors.New("license acceptance required"))
 )
+
+// checkArtifacts must not overlap a download or a deletion.
+func (a *app) checkArtifacts() {
+	a.mu.Lock()
+	artifacts := maps.Clone(a.artifacts)
+	a.mu.Unlock()
+	for id, old := range artifacts {
+		installed, err := a.checkInstalled(a.ctx, id, runtime.GOOS)
+		state := artifactState{Artifact: old.Artifact, State: artifactMissing}
+		if installed {
+			state.State = artifactInstalled
+		}
+		if err != nil {
+			state.Error = withDataDirHint(err).Error()
+			state.Code = errcode.Of(err)
+			a.emitError(err)
+		}
+		a.mu.Lock()
+		a.artifacts[id] = state
+		a.mu.Unlock()
+	}
+}
 
 func (a *app) deleteDownload(id string) error {
 	a.operations.Lock()

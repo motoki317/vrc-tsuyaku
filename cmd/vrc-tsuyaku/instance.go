@@ -145,15 +145,31 @@ func (a *app) refreshInstances() error {
 }
 
 func (a *app) startInstance() bool {
-	a.mu.Lock()
-	if a.instance.State != instanceWaiting || a.ctx.Err() != nil {
-		a.mu.Unlock()
+	if !a.leaveWaiting() {
 		return false
 	}
-	a.instance = instanceState{}
-	a.mu.Unlock()
 	a.startEnabled()
 	a.emit("", kindState, string(instanceReady))
+	return true
+}
+
+func (a *app) leaveWaiting() bool {
+	a.operations.Lock()
+	defer a.operations.Unlock()
+	a.mu.Lock()
+	waiting := a.instance.State == instanceWaiting
+	a.mu.Unlock()
+	if !waiting || a.ctx.Err() != nil {
+		return false
+	}
+	// The other instance can have downloaded or deleted artifacts since this one checked them.
+	a.checkArtifacts()
+	if a.ctx.Err() != nil {
+		return false
+	}
+	a.mu.Lock()
+	a.instance = instanceState{}
+	a.mu.Unlock()
 	return true
 }
 

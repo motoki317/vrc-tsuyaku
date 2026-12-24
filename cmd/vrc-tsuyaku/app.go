@@ -16,7 +16,6 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/chatbox"
 	"github.com/motoki317/vrc-tsuyaku/internal/config"
 	"github.com/motoki317/vrc-tsuyaku/internal/download"
-	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 	"github.com/motoki317/vrc-tsuyaku/internal/instance"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
 	"github.com/motoki317/vrc-tsuyaku/internal/translate"
@@ -69,6 +68,7 @@ type app struct {
 	// start must call any returned Stages.Close, even on preparation error or cancellation.
 	prepare          func(ctx context.Context, flowName config.Flow, settings config.Settings) (pipeline.Stages, error)
 	downloadArtifact func(context.Context, string, string, func(download.Progress)) error
+	checkInstalled   func(ctx context.Context, id, goos string) (bool, error)
 	open             func(string) error
 }
 
@@ -91,6 +91,7 @@ func newApp(ctx context.Context, dir string) (*app, error) {
 	}
 	a.prepare = a.prepareModels
 	a.downloadArtifact = manager.Download
+	a.checkInstalled = manager.CheckInstalled
 	a.settingsFile = a.statSettings()
 	data, loadErr := config.ReadFile(dir)
 	a.fileDigest = sha256.Sum256(data)
@@ -110,18 +111,9 @@ func newApp(ctx context.Context, dir string) (*app, error) {
 		return nil, err
 	}
 	for _, artifact := range artifacts {
-		installed, err := manager.CheckInstalled(ctx, artifact.ID, runtime.GOOS)
-		state := artifactState{Artifact: artifact, State: artifactMissing}
-		if installed {
-			state.State = artifactInstalled
-		}
-		if err != nil {
-			state.Error = withDataDirHint(err).Error()
-			state.Code = errcode.Of(err)
-			a.emitError(err)
-		}
-		a.artifacts[artifact.ID] = state
+		a.artifacts[artifact.ID] = artifactState{Artifact: artifact}
 	}
+	a.checkArtifacts()
 	for _, name := range config.FlowNames() {
 		run := &flowRun{partials: new(pipeline.Partials), status: flowState{State: flowStopped}}
 		run.clearLevel()

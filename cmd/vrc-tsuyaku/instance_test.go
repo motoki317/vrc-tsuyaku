@@ -243,6 +243,35 @@ func TestLeftoversRemovedOnlyByLoneInstance(t *testing.T) {
 	check(paths, false)
 }
 
+func TestInstanceStartRechecksArtifacts(t *testing.T) {
+	for _, start := range []string{"take over", "beside"} {
+		t.Run(start, func(t *testing.T) {
+			a, other := waitingApp(t, "http://127.0.0.1:50000/", 4242)
+			installAll(a, catalog.Silero)
+			// The other instance downloads Silero and deletes Haas.
+			a.checkInstalled = func(_ context.Context, id, _ string) (bool, error) { return id != catalog.Haas, nil }
+			a.settings.Flows.Self.Enabled, a.settings.Flows.World.Enabled = false, false
+			if start == "beside" {
+				instanceRequest(t, a, "/api/instance/start", http.StatusOK)
+			} else {
+				if err := other.Close(); err != nil {
+					t.Fatal(err)
+				}
+				if err := a.refreshInstances(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var state struct{ Artifacts map[string]artifactState }
+			if err := json.Unmarshal(request(a, "GET", "/api/state", "").Body.Bytes(), &state); err != nil {
+				t.Fatal(err)
+			}
+			if silero, haas := state.Artifacts[catalog.Silero].State, state.Artifacts[catalog.Haas].State; silero != artifactInstalled || haas != artifactMissing {
+				t.Fatalf("Silero is %s and Haas is %s after the other instance changed both", silero, haas)
+			}
+		})
+	}
+}
+
 func TestInstanceStopGraceful(t *testing.T) {
 	requested, respond := make(chan struct{}), make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
