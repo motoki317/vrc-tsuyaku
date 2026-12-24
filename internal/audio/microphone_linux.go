@@ -82,7 +82,7 @@ func startPulseCapture(request func(proto.RequestArgs, proto.Reply) error, sourc
 		ChannelMap: proto.ChannelMap{proto.ChannelMono}, SourceIndex: sourceIndex,
 		BufferMaxLength: SampleRate * 4, BufferFragSize: fragmentBytes,
 		Corked: true, NoMove: true, AdjustLatency: true, DirectOnInputIndex: inputIndex,
-		ChannelVolumes: proto.ChannelVolumes{uint32(proto.VolumeNorm)},
+		ChannelVolumes: proto.ChannelVolumes{proto.VolumeNorm},
 		Properties:     proto.PropList{"media.name": proto.PropListString("vrc-tsuyaku capture")},
 	}
 	var reply proto.CreateRecordStreamReply
