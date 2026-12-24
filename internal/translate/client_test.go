@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
@@ -42,6 +43,27 @@ func TestTranslatorExitWhileReadingResponse(t *testing.T) {
 	if errcode.Of(err) != errcode.TranslatorExited || !errors.Is(err, io.ErrUnexpectedEOF) || !strings.Contains(err.Error(), "llama-server exited") {
 		t.Fatalf("response failure lost exit cause: %v (%s)", err, errcode.Of(err))
 	}
+}
+
+type hangingTransport struct{}
+
+func (hangingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	<-r.Context().Done()
+	return nil, r.Context().Err()
+}
+
+func TestTranslationTimeLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		process := &child{done: make(chan struct{}), log: logTail{url: "http://127.0.0.1"}}
+		s := &Supervisor{run: &serverRun{child: process, client: &http.Client{Transport: hangingTransport{}}}}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Hour)
+		defer cancel()
+		started := time.Now()
+		_, err := s.Translate(ctx, "en", "ja", "synthetic phrase", nil, nil)
+		if waited := time.Since(started); !errors.Is(err, context.DeadlineExceeded) || waited != translationTimeout {
+			t.Fatalf("a hanging request ended after %s: %v", waited, err)
+		}
+	})
 }
 
 func requests(t *testing.T, dir string, count int) []recordedRequest {
