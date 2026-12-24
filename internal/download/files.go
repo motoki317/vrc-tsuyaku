@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
@@ -29,6 +30,24 @@ func (r codedReader) Read(p []byte) (int, error) {
 	n, err := r.Reader.Read(p)
 	if err != nil && !errors.Is(err, io.EOF) {
 		err = errcode.With(r.code, err)
+	}
+	return n, err
+}
+
+// stallTimeout outlasts a short network interruption because a retry starts from the first byte.
+const stallTimeout = 60 * time.Second
+
+// stallReader limits the wait for each read, not the whole transfer. cancel must unblock a pending Read.
+type stallReader struct {
+	io.Reader
+	cancel context.CancelFunc
+}
+
+func (r stallReader) Read(p []byte) (int, error) {
+	timer := time.AfterFunc(stallTimeout, r.cancel)
+	n, err := r.Reader.Read(p)
+	if !timer.Stop() {
+		return n, fmt.Errorf("the server sent no data for %s", stallTimeout)
 	}
 	return n, err
 }
@@ -116,6 +135,8 @@ func (m *Manager) prepare(ctx context.Context, work *os.Root, a catalog.Artifact
 }
 
 func (m *Manager) fetch(ctx context.Context, root *os.Root, name string, s catalog.Source, p *Progress, notify func(Progress)) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL, nil)
 	if err != nil {
 		return err
@@ -138,7 +159,7 @@ func (m *Manager) fetch(ctx context.Context, root *os.Root, name string, s catal
 	if err != nil {
 		return err
 	}
-	r := &progressReader{r: codedReader{resp.Body, errcode.DownloadHTTP}, p: p, notify: notify, last: p.Downloaded}
+	r := &progressReader{r: codedReader{stallReader{resp.Body, cancel}, errcode.DownloadHTTP}, p: p, notify: notify, last: p.Downloaded}
 	copyErr := verifyCopy(ctx, f, r, s.Size, s.SHA256)
 	if copyErr == nil {
 		copyErr = f.Sync()
