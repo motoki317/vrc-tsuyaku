@@ -127,9 +127,6 @@ export function Instances({ app, exit }) {
                   queueMicrotask(() => {
                     if (dialog.open) summary.focus();
                   });
-                setRequests(draft => {
-                  delete draft[key];
-                });
               });
               return (
                 <li class="instance-row" ref={el => (li = el)}>

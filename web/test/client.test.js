@@ -40,6 +40,7 @@ test('a local language choice lasts until the next valid settings snapshot', () 
 
 test.each(['en', 'ja'])('a blocked edit reports the save error in %s without a PUT', async lang => {
   app.apply({ ...saved, settingsError: 'invalid file' });
+  flush();
   app.selectLanguage(lang);
   flush();
   await expect(
