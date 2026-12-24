@@ -131,11 +131,13 @@ export function ChatboxCheck({ app, heading }) {
   const [pending, setPending] = createSignal(false),
     [error, setError] = createSignal();
   async function change(e) {
-    const input = e.currentTarget;
+    const input = e.currentTarget,
+      action = input.checked ? 'on' : 'off';
     setPending(true);
     setError(null);
+    flush();
     try {
-      await app.update('chatbox/' + (input.checked ? 'on' : 'off'), { method: 'POST' });
+      await app.update('chatbox/' + action, { method: 'POST' });
     } catch (err) {
       setError(err);
     } finally {
@@ -149,8 +151,11 @@ export function ChatboxCheck({ app, heading }) {
         <input
           type="checkbox"
           aria-labelledby={heading}
-          disabled={pending()}
+          aria-disabled={pending() ? 'true' : undefined}
           checked={app.state.chatbox}
+          onClick={e => {
+            if (pending()) e.preventDefault();
+          }}
           onChange={change}
         />
         {!heading && app.t('label.chatbox')}

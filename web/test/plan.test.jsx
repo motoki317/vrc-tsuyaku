@@ -207,8 +207,15 @@ test('an installed translator asks once for revised terms without another downlo
   request.mockClear();
   const accepted = structuredClone(state);
   accepted.settings.LicensesAccepted.new = '2026-12-01T00:00:00Z';
-  request.mockImplementation(() => response(accepted));
-  find('#license-accept').click();
+  const reply = Promise.withResolvers();
+  request.mockReturnValueOnce(reply.promise).mockImplementation(() => response(accepted));
+  const accept = find('#license-accept');
+  accept.click();
+  accept.click();
+  await settle();
+  expect(accept.disabled).toBe(false);
+  expect(accept.getAttribute('aria-disabled')).toBe('true');
+  reply.resolve(response(accepted));
   await settle();
   expect(dialog.open).toBe(false);
   expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/licenses/model', '/api/flows/self/start']);
