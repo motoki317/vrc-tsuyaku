@@ -71,6 +71,7 @@ func (a *app) joinInstance(url string) error {
 	if len(others) != 0 {
 		a.instance = instanceState{State: instanceWaiting, Others: instanceRows(others, nil)}
 	}
+	a.removeLeftovers()
 	return nil
 }
 
@@ -124,6 +125,7 @@ func (a *app) refreshInstances() error {
 		return err
 	}
 	if len(others) == 0 {
+		a.removeLeftovers()
 		a.startInstance()
 		return nil
 	}

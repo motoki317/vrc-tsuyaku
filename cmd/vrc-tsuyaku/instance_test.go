@@ -189,6 +189,60 @@ func TestInstanceStartBeside(t *testing.T) {
 	}
 }
 
+func TestLeftoversRemovedOnlyByLoneInstance(t *testing.T) {
+	seed := func(dir string) []string {
+		t.Helper()
+		var paths []string
+		for _, name := range []string{".download-A", ".previous-B"} {
+			path := filepath.Join(dir, "downloads", name)
+			if err := os.MkdirAll(filepath.Join(path, "files"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			paths = append(paths, path)
+		}
+		return paths
+	}
+	check := func(paths []string, want bool) {
+		t.Helper()
+		for _, path := range paths {
+			if _, err := os.Stat(path); (err == nil) != want {
+				t.Errorf("%s: %v, want it to exist: %t", filepath.Base(path), err, want)
+			}
+		}
+	}
+
+	alone := testApp(t)
+	paths := seed(alone.dir)
+	kept := alone.artifactDir(catalog.Silero)
+	if err := os.Mkdir(kept, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := alone.joinInstance("http://127.0.0.1:50001/"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = alone.membership.Close() })
+	check(paths, false)
+	check([]string{kept}, true)
+
+	beside, _ := waitingApp(t, "http://127.0.0.1:50000/", 4242)
+	paths = seed(beside.dir)
+	if err := beside.refreshInstances(); err != nil {
+		t.Fatal(err)
+	}
+	instanceRequest(t, beside, "/api/instance/start", http.StatusOK)
+	check(paths, true)
+
+	successor, other := waitingApp(t, "http://127.0.0.1:50000/", 4242)
+	paths = seed(successor.dir)
+	if err := other.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := successor.refreshInstances(); err != nil {
+		t.Fatal(err)
+	}
+	check(paths, false)
+}
+
 func TestInstanceStopGraceful(t *testing.T) {
 	requested, respond := make(chan struct{}), make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

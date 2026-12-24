@@ -209,6 +209,14 @@ func (a *app) startWaitingFlows() {
 	}
 }
 
+// Another instance's unfinished download looks the same as a leftover.
+func (a *app) removeLeftovers() {
+	err := a.membership.WhenAlone(func() error { return a.downloads.RemoveLeftovers(a.ctx) })
+	if err != nil && a.ctx.Err() == nil {
+		a.emitError(fmt.Errorf("remove unfinished downloads: %w", err))
+	}
+}
+
 func (a *app) artifactDir(id string) string {
 	dir, _ := a.downloads.Directory(id, runtime.GOOS)
 	return dir

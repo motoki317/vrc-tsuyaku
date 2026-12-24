@@ -6,12 +6,14 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
@@ -21,6 +23,11 @@ import (
 // ErrCleanup means the installation is active but cleanup failed. The error
 // names the remaining directory.
 var ErrCleanup = errors.New("artifact installed but cleanup failed")
+
+const (
+	stagePrefix  = ".download-"
+	backupPrefix = ".previous-"
+)
 
 // Phase is the stage reported in a download progress snapshot.
 type Phase string
@@ -108,26 +115,24 @@ func (m *Manager) Remove(id, goos string) error {
 	return m.remove(id)
 }
 
-func (m *Manager) remove(id string) error {
+func (m *Manager) openForRemoval() (*os.Root, error) {
 	data, err := os.OpenRoot(m.dataDir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer data.Close()
 	info, err := data.Lstat("downloads")
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("downloads must be a directory, not a symlink")
+		return nil, errors.New("downloads must be a directory, not a symlink")
 	}
-	root, err := data.OpenRoot("downloads")
+	return data.OpenRoot("downloads")
+}
+
+func (m *Manager) remove(id string) error {
+	root, err := m.openForRemoval()
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -136,6 +141,32 @@ func (m *Manager) remove(id string) error {
 	}
 	defer root.Close()
 	return root.RemoveAll(id)
+}
+
+// RemoveLeftovers deletes the staging and backup directories of downloads that a crash or a
+// forced stop ended. The caller must ensure that no other process downloads into the data directory.
+// It restores no backup: a download starts only for an artifact that is not installed, so a
+// backup holds files that already failed their check.
+func (m *Manager) RemoveLeftovers(ctx context.Context) error {
+	if err := m.acquire(ctx); err != nil {
+		return err
+	}
+	defer func() { <-m.turn }()
+	root, err := m.openForRemoval()
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	entries, err := fs.ReadDir(root.FS(), ".")
+	for _, entry := range entries {
+		if name := entry.Name(); strings.HasPrefix(name, stagePrefix) || strings.HasPrefix(name, backupPrefix) {
+			err = errors.Join(err, root.RemoveAll(name))
+		}
+	}
+	return err
 }
 
 // Download fetches and verifies every source and selected archive member before
@@ -192,7 +223,7 @@ func (m *Manager) install(ctx context.Context, a catalog.Artifact, notify func(P
 		return err
 	}
 	defer root.Close()
-	stage := ".download-" + rand.Text()
+	stage := stagePrefix + rand.Text()
 	if err = root.Mkdir(stage, 0o700); err != nil {
 		return err
 	}
@@ -234,7 +265,7 @@ func (m *Manager) install(ctx context.Context, a catalog.Artifact, notify func(P
 }
 
 func publish(root *os.Root, stage, id string) error {
-	backup := ".previous-" + rand.Text()
+	backup := backupPrefix + rand.Text()
 	exists := false
 	if _, err := root.Lstat(id); err == nil {
 		exists = true
