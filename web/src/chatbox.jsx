@@ -10,7 +10,7 @@ const presets = {
   custom: 'value.presetCustom',
 };
 
-function chatboxField(app, key, saved, text = false) {
+function chatboxField(app, key, saved, options) {
   return settledSetting(
     app,
     (s, raw) => {
@@ -19,12 +19,15 @@ function chatboxField(app, key, saved, text = false) {
       s.Chatbox[key] = value;
     },
     saved,
-    { keepOnError: text },
+    options,
   );
 }
 
-function textField(app, key, saved) {
-  const field = chatboxField(app, key, saved, true);
+function textField(app, key, saved, refused) {
+  const field = chatboxField(app, key, saved, {
+    keepOnError: true,
+    describe: e => (e && refused(e)) || errorMessage(app.t, e, 'error.notSaved'),
+  });
   const [focused, setFocused] = createSignal(false);
   // Keep the selection intact if settings.yaml changes while the player is typing.
   const shown = createMemo(last => field.draft() ?? (focused() ? last : app.settings().Chatbox[key]));
@@ -61,7 +64,7 @@ function Address({ app, field, saved }) {
         />
       </div>
       <p id="address-error" class="error-text" hidden={!field.error()}>
-        {field.error()?.status === 400 ? app.t('error.address') : errorMessage(app.t, field.error(), 'error.notSaved')}
+        {field.message()}
       </p>
     </div>
   );
@@ -172,8 +175,9 @@ export function Chatbox({ app }) {
   const saved = savedMark(app),
     readingSaved = savedMark(app),
     addressSaved = savedMark(app);
-  const address = textField(app, 'Address', addressSaved),
-    template = textField(app, 'Template', saved);
+  const templateInvalid = message => app.t('error.templateInvalid') + ' ' + message;
+  const address = textField(app, 'Address', addressSaved, e => e.status === 400 && app.t('error.address')),
+    template = textField(app, 'Template', saved, e => e.code === 'template' && templateInvalid(e.message));
   const preview = createPreview(app, box, template.shown);
   const [custom, setCustom] = createSignal();
   const selected = () => {
@@ -186,12 +190,11 @@ export function Chatbox({ app }) {
   let area, selection;
   async function saveTemplate() {
     const value = template.draft();
-    if (
-      value !== undefined &&
-      (value === app.state.settings.Chatbox.Template || (await preview.load())) &&
-      value === template.draft()
-    )
-      await template.settle();
+    if (value === undefined) return;
+    const accepted = value === app.state.settings.Chatbox.Template || (await preview.load());
+    if (value !== template.draft()) return;
+    if (accepted) await template.settle();
+    else if (preview.detail() != null) app.announce(templateInvalid(preview.detail()));
   }
   function insert(text, replace) {
     const focused = document.activeElement === area;
@@ -259,7 +262,7 @@ export function Chatbox({ app }) {
           {...field.events(input => input.valueAsNumber)}
         />
         <p class="error-text" id={id + '-error'} hidden={!field.error()}>
-          {errorMessage(app.t, field.error(), 'error.notSaved')}
+          {field.message()}
         </p>
       </div>
     );
@@ -349,7 +352,7 @@ export function Chatbox({ app }) {
               <code class="mono">{detail()}</code>
             </>
           ) : (
-            errorMessage(app.t, template.error(), 'error.notSaved')
+            template.message()
           )}
         </div>
       </div>

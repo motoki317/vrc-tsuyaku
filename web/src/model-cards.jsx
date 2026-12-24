@@ -1,7 +1,7 @@
 import { For } from 'solid-js';
 import { Icon } from './icon.jsx';
 import { artifactSize, formatBytes } from './downloads.js';
-import { errorMessage, flowLabel } from './i18n.js';
+import { flowLabel } from './i18n.js';
 import { Saved, savedMark, settledSetting } from './setting.jsx';
 
 function ModelCard({ app, flow, translator, recognizer }) {
@@ -104,7 +104,7 @@ export function Translators({ app }) {
         </For>
       </div>
       <p id="translator-error" class="error-text" hidden={!field.error()}>
-        {errorMessage(app.t, field.error(), 'error.notSaved')}
+        {field.message()}
       </p>
       <p id="translator-hint" class="hint">
         {app.t('note.translatorHint')}

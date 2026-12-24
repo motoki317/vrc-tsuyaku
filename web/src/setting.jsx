@@ -1,5 +1,6 @@
 import { createSignal, onCleanup } from 'solid-js';
 import { Icon } from './icon.jsx';
+import { errorMessage } from './i18n.js';
 
 export function savedMark(app) {
   const [mark, setMark] = createSignal('');
@@ -17,7 +18,17 @@ export function savedMark(app) {
   return { mark, flash };
 }
 
-export function settledSetting(app, write, saved, { keepOnError = false, clearOnInput = false } = {}) {
+export function settledSetting(
+  app,
+  write,
+  saved,
+  {
+    keepOnError = false,
+    clearOnInput = false,
+    announceErrors = true,
+    describe = e => errorMessage(app.t, e, 'error.notSaved'),
+  } = {},
+) {
   const [error, setError] = createSignal(null),
     [draft, setDraft] = createSignal();
   let pending, latest, value, timer;
@@ -45,6 +56,7 @@ export function settledSetting(app, write, saved, { keepOnError = false, clearOn
       return true;
     } catch (e) {
       if (!clearOnInput || latest === edit) setError(e);
+      if (announceErrors) app.announce(describe(e));
       if (keepOnError && latest === edit) {
         pending = edit;
         value = draft();
@@ -74,7 +86,7 @@ export function settledSetting(app, write, saved, { keepOnError = false, clearOn
     clearTimeout(timer);
     if (!keepOnError) settle();
   });
-  return { input, settle, events, error, draft };
+  return { input, settle, events, error, message: () => describe(error()), draft };
 }
 
 export function Saved({ app, id, field }) {
