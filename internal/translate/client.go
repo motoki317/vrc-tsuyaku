@@ -20,7 +20,7 @@ type chatMessage struct {
 }
 
 // Translate sends the flow's recent turns before the current phrase and returns
-// trimmed text. A nil history sends only the current phrase.
+// trimmed text. A nil history marks a draft and sends only the current phrase.
 // After Start succeeds, callers can translate concurrently with separate
 // histories. Call Start again after a server exit.
 // With nonnil history, a successful call adds the phrase and answer before
@@ -65,10 +65,12 @@ func (s *Supervisor) Translate(ctx context.Context, source, target, phrase strin
 		}
 		languages["glossary"] = pairs
 	}
+	slot := draftSlot
 	var messages []chatMessage
 	if history != nil {
+		slot = history.Slot
 		if history.source != source || history.target != target {
-			*history = History{source: source, target: target}
+			*history = History{Slot: slot, source: source, target: target}
 		}
 		messages = make([]chatMessage, 0, 2*len(history.turns)+1)
 		for _, turn := range history.turns {
@@ -81,8 +83,8 @@ func (s *Supervisor) Translate(ctx context.Context, source, target, phrase strin
 		"messages":             messages,
 		"chat_template_kwargs": languages,
 		"temperature":          0, "max_tokens": answerTokens, "stream": false,
-		"cache_prompt": true,
-		"stop":         []string{"<|plamo:tag|>", "<|plamo:bos|>"},
+		"cache_prompt": true, "id_slot": slot,
+		"stop": []string{"<|plamo:tag|>", "<|plamo:bos|>"},
 	})
 	if err != nil {
 		return "", err

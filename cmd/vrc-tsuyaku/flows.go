@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -363,7 +364,7 @@ func (a *app) prepareModels(ctx context.Context, name config.Flow, s config.Sett
 		}
 	}
 	stages.TranslatePartial = bind(nil)
-	stages.Translate = bind(new(translate.History))
+	stages.Translate = bind(&translate.History{Slot: slices.Index(config.FlowNames(), name)})
 	return stages, nil
 }
 

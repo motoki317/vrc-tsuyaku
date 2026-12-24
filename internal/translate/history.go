@@ -14,9 +14,11 @@ const (
 	historyTrimTokens = historyTokens / 2
 )
 
-// History holds recent phrase and translation pairs for one flow. Its zero
-// value is ready to use. Calls that share a History must run sequentially in phrase order.
+// History holds recent phrase and translation pairs for one flow.
+// Calls that share a History must run sequentially in phrase order.
 type History struct {
+	// Slot is the flow's own llama-server slot, from 0 to flowSlots-1.
+	Slot           int
 	source, target string
 	turns          []historyTurn
 }

@@ -128,8 +128,8 @@ func TestTranslationRequests(t *testing.T) {
 			"messages":             []any{map[string]any{"role": "user", "content": tc.phrase}},
 			"chat_template_kwargs": languages,
 			"temperature":          float64(0), "max_tokens": float64(512), "stream": false,
-			"cache_prompt": true,
-			"stop":         []any{"<|plamo:tag|>", "<|plamo:bos|>"},
+			"cache_prompt": true, "id_slot": float64(2),
+			"stop": []any{"<|plamo:tag|>", "<|plamo:bos|>"},
 		}
 		if !reflect.DeepEqual(body, want) {
 			t.Fatalf("request body = %s", record.Body)
@@ -241,7 +241,7 @@ func TestTranslationHistoryLanguagesAndFlows(t *testing.T) {
 	if err := s.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	var first, other, restarted History
+	first, other, restarted := History{Slot: 0}, History{Slot: 1}, History{Slot: 0}
 	count := 0
 	for _, tc := range []struct {
 		history                       *History
@@ -268,10 +268,22 @@ func TestTranslationHistoryLanguagesAndFlows(t *testing.T) {
 		}
 		index := count
 		count++
+		slot := draftSlot
 		if tc.history != nil {
 			count++
+			slot = 0
+			if tc.history == &other {
+				slot = 1
+			}
 		}
-		assertMessages(t, requests(t, dir, count)[index], append(want, chatMessage{"user", tc.phrase}))
+		record := requests(t, dir, count)[index]
+		assertMessages(t, record, append(want, chatMessage{"user", tc.phrase}))
+		var body struct {
+			Slot int `json:"id_slot"`
+		}
+		if err := json.Unmarshal(record.Body, &body); err != nil || body.Slot != slot {
+			t.Fatalf("%q ran in slot %d (%v), want %d", tc.phrase, body.Slot, err, slot)
+		}
 	}
 }
 

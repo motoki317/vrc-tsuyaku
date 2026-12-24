@@ -21,7 +21,11 @@ import (
 )
 
 const (
-	translationSlots = 2
+	// Each flow's finals keep a slot, so that its history stays in the prompt cache.
+	// Drafts carry no history and would evict it. They share the last slot.
+	flowSlots        = 2
+	draftSlot        = flowSlots
+	translationSlots = flowSlots + 1
 	slotTokens       = 2048
 	answerTokens     = 512
 	// PLaMo adds 14 tag tokens to a ja-to-en history turn and 18 to a

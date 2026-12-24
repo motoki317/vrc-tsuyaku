@@ -282,7 +282,7 @@ func TestSupervisorLifecycle(t *testing.T) {
 	if boundPort, err := strconv.Atoi(port); err != nil || boundPort == 0 {
 		t.Fatalf("server did not report its bound port: %q (%v)", port, err)
 	}
-	want := []string{"-m", s.modelPath, "--alias", "plamo-3-translate", "--jinja", "--no-prefill-assistant", "-c", "4096", "-np", "2", "--cache-ram", "0", "-t", "8", "--no-log-jsonl", "--log-colors", "off", "--log-verbosity", "3", "--host", "127.0.0.1", "--port", "0"}
+	want := []string{"-m", s.modelPath, "--alias", "plamo-3-translate", "--jinja", "--no-prefill-assistant", "-c", "6144", "-np", "3", "--cache-ram", "0", "-t", "8", "--no-log-jsonl", "--log-colors", "off", "--log-verbosity", "3", "--host", "127.0.0.1", "--port", "0"}
 	if !reflect.DeepEqual(record.Args, want) {
 		t.Fatalf("args = %q, want %q", record.Args, want)
 	}
