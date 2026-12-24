@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
@@ -141,6 +142,10 @@ func (q *Queue) send(ctx context.Context, page *string, partial bool) (retry tim
 	}
 	q.fullAt = q.fullAt.Add(refill)
 	n, err := q.conn.Write(packet)
+	if errors.Is(err, syscall.ECONNREFUSED) {
+		// Linux reports here that nothing received the previous packet, and does not send this one.
+		n, err = q.conn.Write(packet)
+	}
 	if err == nil && n != len(packet) {
 		err = io.ErrShortWrite
 	}
