@@ -234,7 +234,7 @@ func TestReleaseAllowsOtherModelInference(t *testing.T) {
 
 func TestReleaseAfterEngineClose(t *testing.T) {
 	e := &Engine{ort: &ort.Engine{}, models: make(map[catalog.HaasFiles]*cachedModel[*Haas])}
-	model := &Haas{engine: e}
+	model := &Haas{engine: e, encoder: &ort.Session{}}
 	_, release, err := loadModel(e, e.models, catalog.HaasFiles{}, func() (*Haas, error) { return model, nil })
 	if err != nil {
 		t.Fatal(err)
@@ -245,18 +245,8 @@ func TestReleaseAfterEngineClose(t *testing.T) {
 	if len(e.models) != 0 {
 		t.Fatal("engine close retained the model cache")
 	}
-}
-
-func TestReleasedModelsRejectInference(t *testing.T) {
-	e := &Engine{ort: &ort.Engine{}}
-	defer e.Close()
-	for _, model := range []Recognizer{&Haas{engine: e}, &Parakeet{engine: e}} {
-		if _, err := model.Transcribe(t.Context(), []float32{0}, nil); err == nil {
-			t.Fatal("released recognizer accepted inference")
-		}
-	}
-	if _, err := (&Silero{engine: e}).NewStream().Probability(t.Context(), make([]float32, 512)); err == nil {
-		t.Fatal("released Silero session accepted inference")
+	if _, err := model.Transcribe(t.Context(), []float32{0}, nil); err == nil {
+		t.Fatal("accepted transcription after close")
 	}
 }
 

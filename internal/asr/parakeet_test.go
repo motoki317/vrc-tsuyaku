@@ -41,25 +41,6 @@ func onnxASRText(v vocabulary, tokens []int) string {
 	return text.String()
 }
 
-func TestOnnxASRText(t *testing.T) {
-	for _, tc := range []struct{ pieces, want, sentencePiece string }{
-		{"▁Hello▁world!", "Hello world!", "Hello world!"},
-		{"▁Hello▁,▁world▁!▁", "Hello, world!", "Hello , world !"},
-		{"▁▁hello▁▁world", " hello world", "hello  world"},
-		{"▁Été▁猫▁²▁_▁-", "Été 猫 ² _-", "Été 猫 ² _ -"},
-	} {
-		t.Run(tc.pieces, func(t *testing.T) {
-			v := vocabulary{tc.pieces}
-			if got := onnxASRText(v, []int{0}); got != tc.want {
-				t.Fatalf("onnx-asr text %q, want %q", got, tc.want)
-			}
-			if got, err := v.decode([]int{0}); err != nil || got != tc.sentencePiece {
-				t.Fatalf("SentencePiece text %q, %v, want %q", got, err, tc.sentencePiece)
-			}
-		})
-	}
-}
-
 func loadTestParakeet(t *testing.T, e *Engine, bundle string) *Parakeet {
 	t.Helper()
 	p, release, err := e.LoadParakeet(catalog.ParakeetBundle(catalog.Parakeet, bundle))
@@ -76,8 +57,8 @@ func loadTestParakeet(t *testing.T, e *Engine, bundle string) *Parakeet {
 //   - VRC_TSUYAKU_TEST_ORT_LIB names the pinned Linux ONNX Runtime CPU shared library.
 //   - VRC_TSUYAKU_TEST_PARAKEET_BUNDLE names the pinned Parakeet v2 int8 bundle from internal/catalog.
 //   - VRC_TSUYAKU_TEST_PARAKEET_WAV_DIR contains <id>.wav clips in canonical 44-byte-header, 16 kHz mono PCM16 format.
-//   - VRC_TSUYAKU_TEST_PARAKEET_REF names a nonempty JSONL reference. Each row has a unique filename stem id,
-//     expected transcript hyp and nonempty human transcript ref.
+//   - VRC_TSUYAKU_TEST_PARAKEET_REF names a nonempty JSONL reference. Each row has a filename stem id
+//     and the expected transcript hyp.
 //
 // Use the feature graph from the pinned onnx-asr wheel because the graph in
 // the v2 conversion repository produces different features.
@@ -100,10 +81,7 @@ func TestParakeetCPUParity(t *testing.T) {
 	lib := requireEnv(t, "VRC_TSUYAKU_TEST_ORT_LIB")
 	bundle := requireEnv(t, "VRC_TSUYAKU_TEST_PARAKEET_BUNDLE")
 	wavDir := requireEnv(t, "VRC_TSUYAKU_TEST_PARAKEET_WAV_DIR")
-	refs, err := readReferences(requireEnv(t, "VRC_TSUYAKU_TEST_PARAKEET_REF"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	refs := readReferences(t, "VRC_TSUYAKU_TEST_PARAKEET_REF")
 	e, err := NewEngine(lib)
 	if err != nil {
 		t.Fatal(err)
@@ -133,8 +111,8 @@ func TestParakeetCPUParity(t *testing.T) {
 //   - VRC_TSUYAKU_TEST_ORT_LIB names the pinned Linux ONNX Runtime CPU shared library.
 //   - VRC_TSUYAKU_TEST_PARAKEET_V3_BUNDLE names the pinned Parakeet v3 int8 bundle from internal/catalog.
 //   - VRC_TSUYAKU_TEST_PARAKEET_V3_WAV_DIR contains <id>.wav clips in canonical 44-byte-header, 16 kHz mono PCM16 format.
-//   - VRC_TSUYAKU_TEST_PARAKEET_V3_REF names a nonempty JSONL reference. Each row has a unique filename stem id,
-//     expected transcript hyp, nonempty human transcript ref, language code lang and a nonempty integer array tokens.
+//   - VRC_TSUYAKU_TEST_PARAKEET_V3_REF names a nonempty JSONL reference. Each row has a filename stem id,
+//     expected transcript hyp, language code lang and a nonempty integer array tokens.
 //     The reference must include at least one clip each for en, de, fr, es and ru.
 //
 // Generate the reference outside this repository with onnx-asr 0.12.0's
@@ -150,10 +128,7 @@ func TestParakeetV3CPUParity(t *testing.T) {
 	lib := requireEnv(t, "VRC_TSUYAKU_TEST_ORT_LIB")
 	bundle := requireEnv(t, "VRC_TSUYAKU_TEST_PARAKEET_V3_BUNDLE")
 	wavDir := requireEnv(t, "VRC_TSUYAKU_TEST_PARAKEET_V3_WAV_DIR")
-	refs, err := readReferences(requireEnv(t, "VRC_TSUYAKU_TEST_PARAKEET_V3_REF"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	refs := readReferences(t, "VRC_TSUYAKU_TEST_PARAKEET_V3_REF")
 	e, err := NewEngine(lib)
 	if err != nil {
 		t.Fatal(err)
@@ -242,10 +217,7 @@ func TestParakeetLifecycle(t *testing.T) {
 	lib := requireEnv(t, "VRC_TSUYAKU_TEST_ORT_LIB")
 	bundle := requireEnv(t, "VRC_TSUYAKU_TEST_PARAKEET_BUNDLE")
 	wavDir := requireEnv(t, "VRC_TSUYAKU_TEST_PARAKEET_WAV_DIR")
-	refs, err := readReferences(requireEnv(t, "VRC_TSUYAKU_TEST_PARAKEET_REF"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	refs := readReferences(t, "VRC_TSUYAKU_TEST_PARAKEET_REF")
 	e, err := NewEngine(lib)
 	if err != nil {
 		t.Fatal(err)

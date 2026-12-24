@@ -109,7 +109,7 @@ func (p *Parakeet) tokens(ctx context.Context, audio []float32, words []string) 
 	}
 	defer d.close()
 	return greedyTDT(ctx, len(encoded)/1024, tdtConfig{
-		blank: p.blank, durations: []int{0, 1, 2, 3, 4}, maxSymbols: tdtMaxSymbolsPerFrame, hints: p.hints.compile(words),
+		blank: p.blank, maxSymbols: tdtMaxSymbolsPerFrame, hints: p.hints.compile(words),
 	}, d)
 }
 
@@ -221,7 +221,7 @@ func (d *parakeetDecoder) Scores(frame int) ([]float32, error) {
 			return nil, err
 		}
 	}
-	logits, _, err := tensorData[float32](d.next, "outputs", []int64{1, 1, 1, int64(d.p.blank + 1 + 5)})
+	logits, _, err := tensorData[float32](d.next, "outputs", []int64{1, 1, 1, int64(d.p.blank + 1 + tdtDurations)})
 	return logits, err
 }
 
