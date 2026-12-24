@@ -94,6 +94,9 @@ func fakeServer() error {
 	if cfg.Fail {
 		return errors.New("fixture: cannot load model")
 	}
+	if key := os.Getenv("LLAMA_API_KEY"); key != "" {
+		return errors.New("fixture: the server inherited LLAMA_API_KEY")
+	}
 	args := os.Args[1:]
 	if len(args) < 2 {
 		return errors.New("missing server arguments")
@@ -319,6 +322,14 @@ func TestSupervisorLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestServerIgnoresInheritedOptions(t *testing.T) {
+	t.Setenv("LLAMA_API_KEY", "for another server")
+	s, _ := fixture(t, true, false)
+	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }

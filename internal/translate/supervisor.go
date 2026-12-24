@@ -100,8 +100,16 @@ func (s *Supervisor) Start(ctx context.Context) error {
 	if run := s.currentRun(); run != nil && run.child.exitError() == nil {
 		return nil
 	}
+	// llama-server also reads options from the environment. LLAMA_API_KEY, for example, makes it refuse every request.
+	for _, entry := range os.Environ() {
+		if name, _, _ := strings.Cut(entry, "="); strings.HasPrefix(name, "LLAMA_") {
+			if err := os.Unsetenv(name); err != nil {
+				return err
+			}
+		}
+	}
 	// Let the child bind its own port so no other process can take it during a handoff.
-	// Endpoint discovery needs plain INFO logging regardless of inherited logging settings.
+	// Endpoint discovery needs plain INFO logging.
 	p, err := launch(s.serverPath, []string{
 		"-m", s.modelPath, "--alias", catalog.TranslationAlias,
 		"--jinja", "--no-prefill-assistant", "-c", strconv.Itoa(slotTokens * translationSlots), "-np", strconv.Itoa(translationSlots),
