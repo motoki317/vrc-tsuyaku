@@ -237,6 +237,23 @@ test.each(['self', 'world'])('a selection in the original of %s survives the tra
   }
 });
 
+test.each(['self', 'world'])('a failed translation shows and announces in the %s flow without a pill', async flow => {
+  const unmount = renderLog();
+  try {
+    emit('recognized', 1, { flow, text: 'original', sourceLang: 'en', targetLang: 'ja' });
+    emit('error', 1, { flow, text: 'incomplete translation', code: 'unknown' });
+    flush();
+    const failed = document.querySelector('#log-list [role=img].failed');
+    expect(failed.getAttribute('aria-label')).toBe('Translation failed');
+    expect(document.querySelector('#log-list .dots, #log-list .pill')).toBeNull();
+    vi.advanceTimersByTime(50);
+    flush();
+    expect(app.announcement()).toContain('Translation failed');
+  } finally {
+    unmount();
+  }
+});
+
 test('stopping one flow closes only its pending phrases', () => {
   emit('recognized', 1);
   emit('recognized', 2, { flow: 'world' });

@@ -120,6 +120,7 @@
   "state.stoppedByError": "エラーで停止",
   "state.tabState": "{tab}：{state}",
   "state.translating": "翻訳中",
+  "state.translationFailed": "翻訳失敗",
   "state.skipped": "スキップ",
   "state.unfinished": "中断",
   "state.upToDate": "最新版を使用中",

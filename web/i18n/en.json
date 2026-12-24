@@ -120,6 +120,7 @@
   "state.stoppedByError": "Stopped by an error",
   "state.tabState": "{tab}: {state}",
   "state.translating": "Translating",
+  "state.translationFailed": "Translation failed",
   "state.skipped": "Skipped",
   "state.unfinished": "Not finished",
   "state.upToDate": "Up to date",

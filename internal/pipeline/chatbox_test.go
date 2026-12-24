@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -352,6 +353,62 @@ func TestChatboxRepeatsTranslationOnlyInNewPhrase(t *testing.T) {
 		}
 		b.checkPages(t, []string{"same", "same"})
 	})
+}
+
+// Text that joins the phrases on both sides of a failed translation would hide the gap.
+func TestChatboxDoesNotJoinAcrossFailedTranslation(t *testing.T) {
+	for next, pages := range map[string][]string{
+		"draft":         {"1=1", "1 2=1 2", "draft=4"},
+		"waiting final": {"1 2=1 2", "4=4"},
+	} {
+		t.Run(next, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				b := &fakeChatbox{start: time.Now()}
+				s := liveStages(b)
+				s.Settings = func() PhraseSettings {
+					return PhraseSettings{Template: "{{.Original}}={{.Translation}}", ReadingTime: chatbox.ReadingTime{Base: time.Minute}}
+				}
+				if next == "waiting final" {
+					s.WaitForToken = func(context.Context) error { time.Sleep(2 * time.Second); return nil }
+				}
+				finals := 0
+				s.Recognize = func(_ context.Context, x []float32, _ PhraseSettings) (string, error) {
+					if x[len(x)-1] != 0 {
+						return "draft", nil
+					}
+					finals++
+					return fmt.Sprint(finals), nil
+				}
+				s.Translate = func(_ context.Context, text string, _ PhraseSettings) (string, error) {
+					if text == "3" {
+						return "", errors.New("incomplete translation")
+					}
+					return text, nil
+				}
+				s.Source = sourceFunc(func(ctx context.Context, consume func([]float32) error) error {
+					for range 3 {
+						if err := consume(phraseAudio(8*vad.WindowSamples, 16*vad.WindowSamples)); err != nil {
+							return err
+						}
+						synctest.Wait()
+					}
+					if next == "waiting final" {
+						// The phrases before this one still wait for their first token.
+						return consume(phraseAudio(8*vad.WindowSamples, 16*vad.WindowSamples))
+					}
+					time.Sleep(10 * time.Second)
+					if err := consume(phraseAudio(63*vad.WindowSamples, 0)); err != nil {
+						return err
+					}
+					time.Sleep(10 * time.Second)
+					return errors.New("end before the final")
+				})
+				s.TranslatePartial = func(context.Context, string, PhraseSettings) (string, error) { return "4", nil }
+				_ = Run(t.Context(), s)
+				b.checkPages(t, pages)
+			})
+		})
+	}
 }
 
 func TestChatboxFoldWhileWaiting(t *testing.T) {

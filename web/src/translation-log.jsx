@@ -56,19 +56,28 @@ function draftLines(flow, draft) {
 
 function Phrase({ app, row, first, clock }) {
   const self = row.flow === 'self';
-  const translation = () =>
-    row.translation ??
-    (row.unfinished ? (
-      <span role="img" aria-label={app.t('state.unfinished')} class="unfinished">
-        <Icon name="circle-slash" />
-      </span>
-    ) : (
+  const translation = () => {
+    if (row.translation != null) return row.translation;
+    if (row.status === 'failed')
+      return (
+        <span role="img" aria-label={app.t('state.translationFailed')} class="untranslated failed">
+          <Icon name="circle-alert" />
+        </span>
+      );
+    if (row.unfinished)
+      return (
+        <span role="img" aria-label={app.t('state.unfinished')} class="untranslated">
+          <Icon name="circle-slash" />
+        </span>
+      );
+    return (
       <span class="dots" role="img" aria-label={app.t('state.translating')}>
         <i />
         <i />
         <i />
       </span>
-    ));
+    );
+  };
   const deliveryText = () => {
     if (row.status === 'sent') return app.t('state.sent');
     return row.status === 'failed' ? app.t('state.notSent') : '';

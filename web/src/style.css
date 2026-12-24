@@ -322,8 +322,9 @@ option, optgroup { background: var(--surface); color: var(--fg); }
 .delivery .icon { width: 14px; height: 14px; }
 .delivery[data-status="failed"] { color: var(--error); }
 .send-error { flex-basis: 100%; margin: 0; text-align: right; color: var(--error); font-size: 0.85em; }
-.unfinished { color: var(--muted); }
-.unfinished .icon { width: 16px; height: 16px; }
+.untranslated { color: var(--muted); }
+.untranslated.failed { color: var(--error); }
+.untranslated .icon { width: 16px; height: 16px; }
 .dots { display: inline-flex; gap: 4px; padding: 4px 0; vertical-align: middle; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.35; animation: dot 1.2s infinite; }
 .dots i:nth-child(2) { animation-delay: 0.2s; }

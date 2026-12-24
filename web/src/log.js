@@ -140,8 +140,10 @@ export function createLog(app) {
       announcement = app.t('value.announce', { flow: flowLabel(app, flow), text: app.t(pillLabels[pill]) });
       if (pill === 'error') announcement += ' ' + eventError(app.t, e.code, text);
     } else if (phraseId) {
+      let untranslated = false;
       setRows(list => {
         updatePhrase(list, e);
+        untranslated = list.some(row => row.phraseId === phraseId && row.translation == null);
         if (list.length > logLimit) list.shift();
       });
       if (kind === 'recognized' || kind === 'skipped') {
@@ -155,6 +157,8 @@ export function createLog(app) {
       }
       if (kind === 'translated') announcement = app.t('value.announce', { flow: flowLabel(app, flow), text });
       else if (kind === 'skipped') announcement = skippedLabel(app, flow);
+      else if (kind === 'error' && untranslated)
+        announcement = app.t('value.announce', { flow: flowLabel(app, flow), text: app.t('state.translationFailed') });
     }
     if (announcement && Date.parse(time) >= liveSince) app.announce(announcement);
   }
