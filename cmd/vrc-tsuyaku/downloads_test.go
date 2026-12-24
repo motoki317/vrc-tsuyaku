@@ -161,6 +161,49 @@ func TestDownloadAcceptancePreservesExternalSettings(t *testing.T) {
 	}
 }
 
+func TestDownloadRequiresCurrentLicense(t *testing.T) {
+	a := testApp(t)
+	a.settings.LicensesAccepted["plamo-community-license@2026-11-09"] = "2026-11-10T00:00:00Z"
+	a.downloadArtifact = func(context.Context, string, string, func(download.Progress)) error {
+		t.Error("download started without acceptance of the current license")
+		return nil
+	}
+	for _, translator := range catalog.Translators() {
+		if err := a.startDownload(translator.Artifact, false); errcode.Of(err) != errcode.LicenseRequired {
+			t.Errorf("%s: %v", translator.ID, err)
+		}
+	}
+	a.downloadsWG.Wait()
+}
+
+func TestDownloadRestoresAcceptanceLostFromFile(t *testing.T) {
+	for _, edit := range []string{"deleted", "saved without acceptance"} {
+		t.Run(edit, func(t *testing.T) {
+			a := testApp(t)
+			a.downloadArtifact = func(context.Context, string, string, func(download.Progress)) error { return nil }
+			if err := a.startDownload(catalog.PLaMo, true); err != nil {
+				t.Fatal(err)
+			}
+			a.downloadsWG.Wait()
+			if edit == "deleted" {
+				if err := os.Remove(filepath.Join(a.dir, config.SettingsFilename)); err != nil {
+					t.Fatal(err)
+				}
+			} else if _, err := config.Save(a.dir, config.Defaults()); err != nil {
+				t.Fatal(err)
+			}
+			if err := a.startDownload(catalog.PLaMo08B, false); err != nil {
+				t.Fatal(err)
+			}
+			a.downloadsWG.Wait()
+			saved, err := config.Load(a.dir)
+			if err != nil || saved.LicensesAccepted[catalog.PLaMoAcceptanceKey] == "" {
+				t.Fatalf("saved acceptances %v: %v", saved.LicensesAccepted, err)
+			}
+		})
+	}
+}
+
 func TestLanguageChangeStartsAfterRecognizerDownload(t *testing.T) {
 	for _, flow := range []string{"self", "world"} {
 		t.Run(flow, func(t *testing.T) {

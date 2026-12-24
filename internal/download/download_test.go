@@ -23,7 +23,6 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
-	"github.com/motoki317/vrc-tsuyaku/internal/config"
 )
 
 func digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
@@ -327,42 +326,6 @@ func TestHTTPSRedirects(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
-func TestLicenseGateBeforeNetwork(t *testing.T) {
-	m, err := New(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var hits int
-	sentinel := errors.New("network reached")
-	m.client.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) { hits++; return nil, sentinel })
-	ctx := context.Background()
-	for _, translator := range catalog.Translators() {
-		if err = m.Download(ctx, translator.Artifact, "linux", nil); !errors.Is(err, ErrLicenseRequired) || hits != 0 {
-			t.Fatalf("%s missing consent: %v, hits %d", translator.ID, err, hits)
-		}
-	}
-	s := config.Defaults()
-	s.LicensesAccepted["plamo-community-license@2026-11-09"] = "2026-11-09T00:00:00Z"
-	if _, err = config.Save(m.dataDir, s); err != nil {
-		t.Fatal(err)
-	}
-	for _, translator := range catalog.Translators() {
-		if err = m.Download(ctx, translator.Artifact, "linux", nil); !errors.Is(err, ErrLicenseRequired) || hits != 0 {
-			t.Fatalf("%s stale consent: %v, hits %d", translator.ID, err, hits)
-		}
-	}
-	s.LicensesAccepted[catalog.PLaMoAcceptanceKey] = "2026-11-17T00:00:00Z"
-	if _, err = config.Save(m.dataDir, s); err != nil {
-		t.Fatal(err)
-	}
-	for i, translator := range catalog.Translators() {
-		if err = m.Download(ctx, translator.Artifact, "linux", nil); !errors.Is(err, sentinel) || hits != i+1 {
-			t.Fatalf("%s saved consent: %v, hits %d", translator.ID, err, hits)
-		}
-	}
-	assertClean(t, m)
-}
 
 func TestPublicAPINoImplicitNetwork(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "absent")

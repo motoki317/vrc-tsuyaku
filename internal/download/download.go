@@ -14,12 +14,8 @@ import (
 	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
-	"github.com/motoki317/vrc-tsuyaku/internal/config"
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 )
-
-// ErrLicenseRequired means saved settings lack acceptance for the pinned revision.
-var ErrLicenseRequired = errors.New("license acceptance required")
 
 // ErrCleanup means the installation is active but cleanup failed. The error
 // names the remaining directory.
@@ -147,9 +143,8 @@ func (m *Manager) remove(id string) error {
 // the beginning. A nil result means the artifact is installed.
 // On ErrCleanup, keep the installed state, report the error, and ask the user to
 // remove the leftover directory named in the error. Download still reports PhaseInstalled to a nonnil notify.
-// An artifact with an AcceptanceKey requires that key in settings.yaml before
-// any network request. Missing acceptance returns ErrLicenseRequired.
-// The caller must invoke Download only in response to the user's download action.
+// The caller must invoke Download only in response to the user's download action, and only
+// after the user accepts the license of an artifact with an AcceptanceKey.
 // notify, if nonnil, runs synchronously and must not call this Manager's methods.
 // On Windows, stop llama-server before replacing its files. Restart the app before
 // replacing a resident ONNX Runtime DLL, which Engine.Close leaves loaded.
@@ -162,15 +157,6 @@ func (m *Manager) Download(ctx context.Context, id, goos string, notify func(Pro
 		return err
 	}
 	defer func() { <-m.turn }()
-	if a.AcceptanceKey != "" {
-		settings, err := config.Load(m.dataDir)
-		if err != nil {
-			return err
-		}
-		if _, ok := settings.LicensesAccepted[a.AcceptanceKey]; !ok {
-			return fmt.Errorf("%w: %s", ErrLicenseRequired, a.AcceptanceKey)
-		}
-	}
 	return m.install(ctx, a, notify)
 }
 
