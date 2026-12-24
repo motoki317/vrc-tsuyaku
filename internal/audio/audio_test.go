@@ -80,9 +80,9 @@ func TestMicrophone(t *testing.T) {
 // See [TestMicrophone] for the setup and the command.
 func TestMicrophoneConsumerStall(t *testing.T) {
 	source := testMicrophone(t)
-	for _, stall := range []time.Duration{750 * time.Millisecond, 1250 * time.Millisecond} {
+	for _, stall := range []time.Duration{750 * time.Millisecond, 3 * time.Second} {
 		t.Run(stall.String(), func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
 			var start time.Time
 			var samples int
@@ -99,24 +99,17 @@ func TestMicrophoneConsumerStall(t *testing.T) {
 				}
 				return nil
 			})
-			if stall > time.Second {
-				if !errors.Is(err, errCaptureOverflow) {
-					t.Fatalf("long stall: Capture = %v", err)
-				}
-				t.Logf("long stall reported %v", err)
-				return
-			}
 			if err != done {
-				t.Fatalf("short stall: Capture = %v", err)
+				t.Fatalf("Capture = %v", err)
 			}
 			elapsed := time.Since(start)
 			duration := time.Duration(samples) * time.Second / SampleRate
 			// Wall time independently detects discarded backlog, even from a
 			// silent device. Allow scheduling jitter and a capture packet.
 			if elapsed-duration > 150*time.Millisecond || duration-elapsed > 150*time.Millisecond {
-				t.Fatalf("short stall lost or duplicated audio: %s audio in %s", duration, elapsed)
+				t.Fatalf("stall lost or duplicated audio: %s audio in %s", duration, elapsed)
 			}
-			t.Logf("short stall retained %d samples (%s) in %s", samples, duration, elapsed)
+			t.Logf("stall retained %d samples (%s) in %s", samples, duration, elapsed)
 		})
 	}
 }

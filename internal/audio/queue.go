@@ -8,7 +8,8 @@ import (
 
 var errCaptureOverflow = errors.New("audio capture buffer overflow")
 
-const captureQueueSamples = SampleRate
+// A busy PC can freeze the consumer for seconds. The consumer catches up much faster than real time.
+const captureQueueSamples = 10 * SampleRate
 
 // Bound queued audio by sample count, since packet sizes vary by device.
 // Producers never wait for the consumer, so they can keep draining the OS buffer.
