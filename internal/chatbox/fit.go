@@ -72,7 +72,7 @@ func suffix(s string, fallback bool, render func(string) (string, error)) string
 	end := tail(s)
 	start := len(s) - len(end)
 	try := func(i int) string {
-		if i <= 0 || i >= len(s) {
+		if i == 0 {
 			return ""
 		}
 		text, err := render("…" + s[i:])

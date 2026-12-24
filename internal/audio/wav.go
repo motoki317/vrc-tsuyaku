@@ -59,7 +59,7 @@ func RecordWAV(ctx context.Context, source Source, duration time.Duration, w io.
 		}
 		return nil
 	})
-	if errors.Is(err, done) && count == 0 {
+	if errors.Is(err, done) {
 		return nil
 	}
 	if err == nil {

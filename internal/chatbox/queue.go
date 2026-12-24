@@ -115,15 +115,12 @@ func (q *Queue) send(ctx context.Context, page *string, partial bool) (retry tim
 			return due, nil
 		}
 	} else if delay := time.Until(due); delay > 0 {
-		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
-			timer.Stop()
 			return time.Time{}, ctx.Err()
 		case <-q.closed:
-			timer.Stop()
 			return time.Time{}, net.ErrClosed
-		case <-timer.C:
+		case <-time.After(delay):
 		}
 	}
 	if page == nil {

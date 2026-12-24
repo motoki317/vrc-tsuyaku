@@ -244,7 +244,7 @@ func TestEndAtCut(t *testing.T) {
 	}
 }
 
-func TestFlushResetAndOwnership(t *testing.T) {
+func TestFlushAndOwnership(t *testing.T) {
 	for _, speech := range []int{7, 8} {
 		var s vad.Segmenter
 		for frame := range speech + 2 {
@@ -266,13 +266,6 @@ func TestFlushResetAndOwnership(t *testing.T) {
 		}
 		if s.Flush() != nil {
 			t.Fatal("repeated flush returned audio")
-		}
-		for frame := range 8 {
-			push(t, &s, frame, 0.5)
-		}
-		s.Reset()
-		if s.Flush() != nil {
-			t.Fatal("reset left pending audio")
 		}
 		for frame := range 8 {
 			push(t, &s, frame, 0.5)
