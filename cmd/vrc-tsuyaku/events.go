@@ -18,7 +18,7 @@ const (
 	// kindSettings carries whether the app saved settings, loaded an external edit, or changed settings only in memory.
 	kindSettings pipeline.Kind = "settings"
 	kindChatbox  pipeline.Kind = "chatbox"
-	// kindDownload carries the ID of the artifact whose state or progress changed.
+	// kindDownload tells the page to read the state of the downloads again.
 	kindDownload pipeline.Kind = "download"
 	// kindUpdate carries the result of the update check.
 	kindUpdate pipeline.Kind = "update"
@@ -36,11 +36,13 @@ type event struct {
 
 // events keeps transcripts in memory only.
 type events struct {
-	mu       sync.Mutex
-	history  []event
-	partials map[config.Flow]event
-	next     uint64
-	changed  chan struct{}
+	mu      sync.Mutex
+	history []event
+	// latest holds the draft of each flow, and the download refresh under the empty flow.
+	// They change too often to share the replay with phrases.
+	latest  map[config.Flow]event
+	next    uint64
+	changed chan struct{}
 }
 
 func (b *events) publish(flow config.Flow, e pipeline.Event) {
@@ -54,11 +56,11 @@ func (b *events) publishEvent(e event) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	e.Time = time.Now()
-	if e.Kind == pipeline.KindPartial {
-		if b.partials == nil {
-			b.partials = make(map[config.Flow]event)
+	if e.Kind == pipeline.KindPartial || e.Kind == kindDownload {
+		if b.latest == nil {
+			b.latest = make(map[config.Flow]event)
 		}
-		b.partials[e.Flow] = e
+		b.latest[e.Flow] = e
 	} else {
 		b.next++
 		e.ID = b.next
@@ -89,8 +91,8 @@ func (b *events) read(id uint64, seen map[config.Flow]event) ([]event, <-chan st
 	if len(result) > 0 && result[0].ID > id+1 {
 		clear(seen)
 	}
-	for flow, e := range b.partials {
-		if e != seen[flow] && (e.Original != "" || seen[flow].Original != "") {
+	for flow, e := range b.latest {
+		if e != seen[flow] && (e.Kind == kindDownload || e.Original != "" || seen[flow].Original != "") {
 			result = append(result, e)
 			seen[flow] = e
 		}

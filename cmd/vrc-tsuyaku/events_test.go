@@ -38,3 +38,20 @@ func TestDraftsDoNotConsumeReplay(t *testing.T) {
 		}
 	}
 }
+
+func TestDownloadProgressKeepsPhrases(t *testing.T) {
+	var b events
+	seen := make(map[config.Flow]event)
+	b.publish(config.Self, pipeline.Event{Kind: pipeline.KindTranslated, Text: "phrase"})
+	for range eventHistorySize {
+		b.publish("", pipeline.Event{Kind: kindDownload, Text: "model"})
+	}
+	records, _ := b.read(0, seen)
+	if len(records) != 2 || records[0].Text != "phrase" || records[1].Kind != kindDownload {
+		t.Fatalf("a page that connects during a download gets %+v", records)
+	}
+	b.publish("", pipeline.Event{Kind: kindDownload, Text: "model"})
+	if records, _ = b.read(records[0].ID, seen); len(records) != 1 || records[0].Kind != kindDownload {
+		t.Fatalf("a connected page gets %+v", records)
+	}
+}

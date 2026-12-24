@@ -14,7 +14,7 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 )
 
-// downloadProgressInterval limits progress refreshes and leaves room for phrase events in the stream history.
+// downloadProgressInterval limits how often the page reads the state again.
 const downloadProgressInterval = 250 * time.Millisecond
 
 type artifactStatus string

@@ -314,11 +314,15 @@ export function createClient() {
               onEvent?.(event, liveSince);
               continue;
             }
+            if (event.kind === 'download') {
+              refresh().catch(() => {});
+              continue;
+            }
             if (event.id <= lastID) continue;
             if (lastID && event.id !== lastID + 1) onGap?.();
             lastID = event.id;
             if (
-              ['state', 'settings', 'update', 'download', 'chatbox'].includes(event.kind) ||
+              ['state', 'settings', 'update', 'chatbox'].includes(event.kind) ||
               (event.kind === 'error' && !event.phraseId)
             )
               refresh().catch(() => {});

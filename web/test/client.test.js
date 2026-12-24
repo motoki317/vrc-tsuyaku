@@ -227,7 +227,7 @@ test('stream events arriving during one GET cause just one more GET, with gaps a
     .mockImplementation(path => (path === '/' ? Promise.reject(new Error('gone')) : response(saved)));
   const running = app.listen(logged, gap);
   await settle();
-  for (const id of [1, 2, 2, 4, 5, 6]) events.send(JSON.stringify({ kind: 'download', id }) + '\n');
+  for (const id of [1, 2, 2, 4, 5, 6]) events.send(JSON.stringify({ kind: 'settings', id }) + '\n');
   await settle();
   expect(request).toHaveBeenCalledTimes(3);
   held.resolve(response(saved));
@@ -235,6 +235,24 @@ test('stream events arriving during one GET cause just one more GET, with gaps a
   expect(request).toHaveBeenCalledTimes(4);
   expect(gap).toHaveBeenCalledOnce();
   expect(logged.mock.calls.map(([event]) => event.id)).toEqual([1, 2, 4, 5, 6]);
+  vi.useFakeTimers();
+  events.send('{"kind":"exit"}\n');
+  await running;
+});
+
+test('download progress refreshes the state without entering the log', async () => {
+  const events = stream(),
+    logged = vi.fn();
+  request
+    .mockResolvedValueOnce(events.response)
+    .mockImplementation(path => (path === '/' ? Promise.reject(new Error('gone')) : response(saved)));
+  const running = app.listen(logged);
+  await settle();
+  const calls = request.mock.calls.length;
+  events.send('{"kind":"download","id":0}\n');
+  await settle();
+  expect(request).toHaveBeenCalledTimes(calls + 1);
+  expect(logged).not.toHaveBeenCalled();
   vi.useFakeTimers();
   events.send('{"kind":"exit"}\n');
   await running;
