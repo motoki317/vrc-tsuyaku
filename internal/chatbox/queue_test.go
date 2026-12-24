@@ -307,6 +307,26 @@ func TestQueueUDP(t *testing.T) {
 	}
 }
 
+func TestQueueWithoutReceiver(t *testing.T) {
+	listener, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := listener.LocalAddr().String()
+	listener.Close()
+	q, err := New(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	for i := range burst {
+		if err := q.Send(t.Context(), "text"); err != nil {
+			t.Fatalf("message %d while VRChat is closed: %v", i+1, err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestPartialDeadlines(t *testing.T) {
 	for _, delay := range []time.Duration{0, 200 * time.Millisecond, time.Second} {
 		synctest.Test(t, func(t *testing.T) {
