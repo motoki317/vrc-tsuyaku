@@ -11,7 +11,7 @@ nix develop -c just build
 ./dist/vrc-tsuyaku -data-dir ~/vrc-tsuyaku-data
 ```
 
-Without Nix, on Linux or Windows, install Go 1.26 or later and Node.js 24. Then build the page and the executable:
+Without Nix, on Linux or Windows, install Go 1.26 or later and Node.js 26. Then build the page and the executable:
 
 ```sh
 npm --prefix web ci --ignore-scripts
