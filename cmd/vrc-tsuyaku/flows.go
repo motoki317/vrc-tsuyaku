@@ -258,22 +258,24 @@ func (a *app) changeFlow(name config.Flow, action flowAction) error {
 		return startErr
 	}
 	s.Flows.SetEnabled(name, action == flowStart)
+	var saveErr error
 	if settingsError == "" {
-		if err := a.writeSettings(s); err != nil {
-			return err
+		saveErr = a.writeSettings(s)
+		if saveErr != nil && action == flowStart {
+			return saveErr
 		}
 	}
 	a.mu.Lock()
 	a.settings = s
 	a.mu.Unlock()
 	text := settingsSaved
-	if settingsError != "" {
+	if settingsError != "" || saveErr != nil {
 		text = settingsChanged
 	}
 	a.emit("", kindSettings, string(text))
 	if action == flowStop {
 		a.stop(name)
-		return nil
+		return saveErr
 	}
 	return a.start(name, s)
 }
