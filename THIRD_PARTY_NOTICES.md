@@ -241,12 +241,12 @@ Article 4(1)(ii) states:
 
 The app shows "Built with PLaMo" in its UI and documentation.
 
-## go.yaml.in/yaml/v3
+## go.yaml.in/yaml/v4
 
 Source: [yaml/go-yaml](https://github.com/yaml/go-yaml). Licenses: MIT and Apache-2.0.
 
 `internal/config` reads and writes YAML through this Go module, which is compiled into the executable.
-License texts: [LICENSE](cmd/vrc-tsuyaku/notices/modules/go.yaml.in/yaml/v3/LICENSE) and [NOTICE](cmd/vrc-tsuyaku/notices/modules/go.yaml.in/yaml/v3/NOTICE).
+License texts: [LICENSE](cmd/vrc-tsuyaku/notices/modules/go.yaml.in/yaml/v4/LICENSE) and [NOTICE](cmd/vrc-tsuyaku/notices/modules/go.yaml.in/yaml/v4/NOTICE).
 
 ## whispering-ui
 
