@@ -17,23 +17,23 @@ func TestCaptureQueueCapacityAndOrder(t *testing.T) {
 		t.Fatal("empty packet woke the consumer")
 	default:
 	}
-	// Fill exactly one second with varying packet sizes. Packet boundaries
+	// Fill exactly ten seconds with varying packet sizes. Packet boundaries
 	// must not change the capacity or lose, duplicate, or reorder samples.
-	for start := 0; start < SampleRate; {
-		count := min(1+start%503, SampleRate-start)
+	for start := 0; start < 10*SampleRate; {
+		count := min(1+start%503, captureQueueSamples-start)
 		packet := make([]float32, count)
 		for i := range count {
 			packet[i] = float32(start + i)
 		}
 		if err := q.push(packet); err != nil {
-			t.Fatalf("one second should fit: %v", err)
+			t.Fatalf("ten seconds should fit: %v", err)
 		}
 		clear(packet)
 		start += count
 	}
 	samples := q.take()
-	if len(samples) != SampleRate {
-		t.Fatalf("queued %d samples, want %d", len(samples), SampleRate)
+	if len(samples) != captureQueueSamples {
+		t.Fatalf("queued %d samples, want %d", len(samples), captureQueueSamples)
 	}
 	for i, v := range samples {
 		if v != float32(i) {
@@ -41,13 +41,13 @@ func TestCaptureQueueCapacityAndOrder(t *testing.T) {
 		}
 	}
 	// Dequeuing frees capacity without changing the consumer's retained slice.
-	if err := q.push(make([]float32, SampleRate)); err != nil {
+	if err := q.push(make([]float32, captureQueueSamples)); err != nil {
 		t.Fatal(err)
 	}
 	if err := q.push([]float32{1}); err != errCaptureOverflow {
-		t.Fatalf("one second plus one sample = %v", err)
+		t.Fatalf("ten seconds plus one sample = %v", err)
 	}
-	if samples[len(samples)-1] != SampleRate-1 {
+	if samples[len(samples)-1] != captureQueueSamples-1 {
 		t.Fatal("subsequent packets changed retained samples")
 	}
 }
@@ -72,7 +72,7 @@ func TestCaptureQueueOverflowDuringConsumption(t *testing.T) {
 		if calls != 1 {
 			t.Fatalf("consumer calls = %d", calls)
 		}
-		if err := q.push(make([]float32, SampleRate)); err != nil {
+		if err := q.push(make([]float32, captureQueueSamples)); err != nil {
 			t.Fatal(err)
 		}
 		err := q.push([]float32{1})
