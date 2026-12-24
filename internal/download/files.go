@@ -34,7 +34,7 @@ func (r codedReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// stallTimeout outlasts a short network interruption because a retry starts from the first byte.
+// stallTimeout outlasts a short network interruption because only the player can retry.
 const stallTimeout = 60 * time.Second
 
 // stallReader limits the wait for each read, not the whole transfer. cancel must unblock a pending Read.
@@ -96,21 +96,21 @@ func (r *progressReader) Read(b []byte) (int, error) {
 	return n, err
 }
 
-func (m *Manager) prepare(ctx context.Context, work *os.Root, a catalog.Artifact, notify func(Progress)) error {
-	if err := work.Mkdir("files", 0o755); err != nil {
-		return err
-	}
+func (m *Manager) prepare(ctx context.Context, work *os.Root, stage *stage, a catalog.Artifact, notify func(Progress)) error {
 	files, err := work.OpenRoot("files")
 	if err != nil {
 		return err
 	}
 	defer files.Close()
-	verified := make(map[string]verifiedFile)
 	p := Progress{Phase: PhaseDownload}
 	for _, s := range a.Sources {
 		p.Total += s.Size
 	}
 	for i, s := range a.Sources {
+		if i < stage.sources {
+			p.Downloaded += s.Size
+			continue
+		}
 		p.Phase = PhaseDownload
 		if notify != nil {
 			notify(p)
@@ -136,10 +136,11 @@ func (m *Manager) prepare(ctx context.Context, work *os.Root, a catalog.Artifact
 			if err != nil {
 				return err
 			}
-			verified[f.Path] = newVerifiedFile(f, info)
+			stage.verified[f.Path] = newVerifiedFile(f, info)
 		}
+		stage.sources++
 	}
-	saveVerified(files, verified)
+	saveVerified(files, stage.verified)
 	return nil
 }
 
@@ -153,27 +154,49 @@ func (m *Manager) fetch(ctx context.Context, root *os.Root, name string, s catal
 	if err = httpsURL(req.URL); err != nil {
 		return err
 	}
+	f, err := root.OpenFile(name, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	offset, err := f.Seek(0, io.SeekEnd)
+	if err != nil {
+		return err
+	}
+	want := http.StatusOK
+	if 0 < offset && offset < s.Size {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+		want = http.StatusPartialContent
+	}
 	resp, err := m.client.Do(req)
 	if err != nil {
 		return errcode.With(errcode.DownloadHTTP, err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != want && resp.StatusCode != http.StatusOK {
 		return errcode.With(errcode.DownloadHTTP, fmt.Errorf("HTTP %s", resp.Status))
 	}
-	if resp.ContentLength >= 0 && resp.ContentLength != s.Size {
+	if resp.StatusCode == http.StatusOK {
+		offset = 0
+		if err := f.Truncate(0); err != nil {
+			return err
+		}
+	}
+	if resp.ContentLength >= 0 && resp.ContentLength != s.Size-offset {
 		return errIntegrity
 	}
-	f, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
+	if _, err := f.Seek(offset, io.SeekStart); err != nil {
 		return err
 	}
-	r := &progressReader{r: codedReader{stallReader{resp.Body, cancel}, errcode.DownloadHTTP}, p: p, notify: notify, last: p.Downloaded}
-	copyErr := verifyCopy(ctx, f, r, s.Size, s.SHA256)
-	if copyErr == nil {
-		copyErr = f.Sync()
+	p.Downloaded += offset
+	body := &progressReader{r: codedReader{stallReader{resp.Body, cancel}, errcode.DownloadHTTP}, p: p, notify: notify, last: p.Downloaded}
+	// The hash covers the earlier bytes too, so a wrong resumed answer cannot pass.
+	whole := io.MultiReader(io.NewSectionReader(f, 0, offset), io.TeeReader(body, f))
+	err = verifyCopy(ctx, nil, whole, s.Size, s.SHA256)
+	if err == nil {
+		err = f.Sync()
 	}
-	return errors.Join(copyErr, f.Close())
+	return errors.Join(err, f.Close())
 }
 
 func extract(ctx context.Context, work, files *os.Root, name string, s catalog.Source) error {

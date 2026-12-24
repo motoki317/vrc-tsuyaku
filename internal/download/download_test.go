@@ -15,9 +15,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 
@@ -162,7 +164,81 @@ func TestTransferFailuresPreserveInstalled(t *testing.T) {
 			if !bytes.Equal(installedBytes(t, m), good) {
 				t.Fatal("old installation changed")
 			}
+			if mode != "status" {
+				assertClean(t, m)
+			}
+		})
+	}
+}
+
+func TestRetryContinuesAfterNetworkFailure(t *testing.T) {
+	first, second := []byte("first file"), []byte("second file")
+	for _, tc := range []struct {
+		name string
+		// resume answers the request that asks for the rest of the second file.
+		resume   func(w http.ResponseWriter, r *http.Request)
+		code     errcode.Code
+		requests []string
+	}{
+		{"range", func(w http.ResponseWriter, r *http.Request) {
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(second))
+		}, "", []string{"/first ", "/second ", "/second bytes=6-"}},
+		{"closed", nil, "", []string{"/first ", "/second ", "/first ", "/second "}},
+		{"range ignored", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(second) },
+			"", []string{"/first ", "/second ", "/second bytes=6-"}},
+		{"wrong bytes", func(w http.ResponseWriter, r *http.Request) {
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader([]byte("SECOND FILE")))
+		}, errcode.DownloadIntegrity, []string{"/first ", "/second ", "/second bytes=6-", "/first ", "/second "}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var requests []string
+			m, s := testManager(t, func(w http.ResponseWriter, r *http.Request) {
+				requests = append(requests, r.URL.Path+" "+r.Header.Get("Range"))
+				switch {
+				case r.URL.Path == "/first":
+					_, _ = w.Write(first)
+				case len(requests) == 2:
+					w.Header().Set("Content-Length", strconv.Itoa(len(second)))
+					_, _ = w.Write(second[:6])
+				case r.Header.Get("Range") != "":
+					tc.resume(w, r)
+				default:
+					_, _ = w.Write(second)
+				}
+			})
+			a := fixture(first)
+			a.Sources = append(a.Sources, fixture(second).Sources...)
+			a.Sources[1].Files[0].Path = "other"
+			a.Sources[0].URL, a.Sources[1].URL = s.URL+"/first", s.URL+"/second"
+			if err := m.install(t.Context(), a, nil); errcode.Of(err) != errcode.DownloadHTTP {
+				t.Fatalf("a broken connection: %v", err)
+			}
+			var last Progress
+			notify := func(p Progress) { last = p }
+			if tc.name == "closed" {
+				if err := m.Close(); err != nil {
+					t.Fatal(err)
+				}
+				assertClean(t, m)
+			}
+			if err := m.install(t.Context(), a, notify); errcode.Of(err) != tc.code {
+				t.Fatalf("retry: %v, want code %q", err, tc.code)
+			}
 			assertClean(t, m)
+			if tc.code != "" {
+				if err := m.install(t.Context(), a, notify); err != nil {
+					t.Fatalf("retry after wrong bytes: %v", err)
+				}
+			}
+			if ok, err := m.check(t.Context(), a); !ok || err != nil {
+				t.Fatalf("installed: %t, %v", ok, err)
+			}
+			if !reflect.DeepEqual(requests, tc.requests) {
+				t.Fatalf("requests %q, want %q", requests, tc.requests)
+			}
+			if total := int64(len(first) + len(second)); last.Downloaded != total || last.Total != total {
+				t.Fatalf("progress ended at %+v, want %d bytes", last, total)
+			}
 		})
 	}
 }
@@ -309,7 +385,6 @@ func TestHTTPSRedirects(t *testing.T) {
 		if (err == nil) != tc.ok {
 			t.Fatalf("%s: %v", tc.url, err)
 		}
-		assertClean(t, m)
 	}
 	if insecureHits.Load() != 0 {
 		t.Fatal("contacted insecure URL")
@@ -431,7 +506,6 @@ func TestNetworkPermissionErrorIsNotDiskError(t *testing.T) {
 	if errcode.Of(err) != errcode.DownloadHTTP {
 		t.Fatalf("network error: %v", err)
 	}
-	assertClean(t, m)
 }
 
 func TestHaasRetirement(t *testing.T) {
