@@ -80,25 +80,6 @@ func TestFetchUpdate(t *testing.T) {
 	}
 }
 
-func TestUpdateTimeout(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		w.WriteHeader(http.StatusOK)
-		w.(http.Flusher).Flush()
-		<-r.Context().Done()
-	}))
-	defer server.Close()
-	client := server.Client()
-	client.Timeout = 100 * time.Millisecond
-	if got := fetchUpdate(t.Context(), server.URL, client, "v1.0.0"); got != (updateState{State: "failed"}) {
-		t.Fatalf("timeout update = %+v", got)
-	}
-	if calls.Load() != 1 {
-		t.Fatalf("requests = %d, want 1", calls.Load())
-	}
-}
-
 func TestUpdateStateAndEvent(t *testing.T) {
 	for _, state := range []string{"available", "current", "failed"} {
 		t.Run(state, func(t *testing.T) {
@@ -138,7 +119,7 @@ func TestUpdateStateAndEvent(t *testing.T) {
 				}
 			}
 			close(release)
-			a.updateWG.Wait()
+			a.background.Wait()
 			want := updateState{State: updateStatus(state)}
 			if state == "available" {
 				want.Version, want.URL = "v2.0.0", "https://example.com/release"

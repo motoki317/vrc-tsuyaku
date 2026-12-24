@@ -179,13 +179,3 @@ func Required(spoken, translator string) ([]string, error) {
 	}
 	return append(slices.Clone(commonArtifacts), choice.Artifact, language.Recognizer), nil
 }
-
-func recognizerLanguages(id string) []string {
-	var codes []string
-	for _, language := range spokenLanguages {
-		if language.Recognizer == id && !language.Auto {
-			codes = append(codes, language.Code)
-		}
-	}
-	return codes
-}

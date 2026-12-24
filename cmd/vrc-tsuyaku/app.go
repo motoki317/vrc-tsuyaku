@@ -53,10 +53,8 @@ type app struct {
 	// operations serializes settings, flow and storage changes, including close.
 	// Callers must hold it while calling start or stop.
 	operations   sync.Mutex
-	settingsWG   sync.WaitGroup
+	background   sync.WaitGroup
 	downloadsWG  sync.WaitGroup
-	updateWG     sync.WaitGroup
-	instanceWG   sync.WaitGroup
 	modelTurn    chan struct{}
 	engine       *asr.Engine
 	translator   *translate.Supervisor
@@ -156,9 +154,7 @@ func (a *app) close() error {
 		a.closeTimer = nil
 	}
 	a.mu.Unlock()
-	a.updateWG.Wait()
-	a.settingsWG.Wait()
-	a.instanceWG.Wait()
+	a.background.Wait()
 	a.operations.Lock()
 	for _, name := range config.FlowNames() {
 		a.stop(name)

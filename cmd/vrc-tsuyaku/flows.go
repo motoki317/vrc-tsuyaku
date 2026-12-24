@@ -207,7 +207,7 @@ func (a *app) refuseStart(name config.Flow, err error) {
 		a.flows[name].status = flowError(err)
 	}
 	a.mu.Unlock()
-	a.events.publishEvent(event{Flow: name, Operation: flowStart, Event: pipeline.Event{Kind: pipeline.KindError, Code: errcode.Of(err), Text: err.Error()}})
+	a.events.publish(name, pipeline.Event{Kind: pipeline.KindError, Code: errcode.Of(err), Text: err.Error()})
 }
 
 func (a *app) stop(name config.Flow) {
@@ -268,11 +268,7 @@ func (a *app) changeFlow(name config.Flow, action flowAction) error {
 	a.mu.Lock()
 	a.settings = s
 	a.mu.Unlock()
-	text := settingsSaved
-	if settingsError != "" || saveErr != nil {
-		text = settingsChanged
-	}
-	a.emit("", kindSettings, string(text))
+	a.emit("", kindSettings, "")
 	if action == flowStop {
 		a.stop(name)
 		return saveErr

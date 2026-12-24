@@ -21,14 +21,14 @@ const (
 )
 
 func plamoArtifact(name, base, file string, size int64, hash string, memoryBytes int64) entry {
-	return entry{Artifact: Artifact{Name: name, Languages: targetCodes, AcceptanceKey: PLaMoAcceptanceKey, MemoryBytes: memoryBytes,
+	return entry{Artifact: Artifact{Name: name, AcceptanceKey: PLaMoAcceptanceKey, MemoryBytes: memoryBytes,
 		Licenses: []License{{Name: "PLaMo Community License", URL: base + "LICENSE/en", Covers: "PLaMo model", Text: plamoLicense, Credit: "Built with PLaMo"}},
 		Sources:  []Source{plain(base, file, "model", size, hash)},
 	}}
 }
 
 var artifacts = map[string]entry{
-	Haas: {Artifact: Artifact{Name: "Haas Japanese int8", MemoryBytes: 808538112, Languages: recognizerLanguages(Haas),
+	Haas: {Artifact: Artifact{Name: "Haas Japanese int8", MemoryBytes: 808538112,
 		Licenses: []License{{Name: "Apache-2.0", URL: "https://www.apache.org/licenses/LICENSE-2.0", Covers: "Haas model and export"}},
 		Sources: []Source{
 			plain(haasBase, "mel_window.f32", "window", 1600, "6a66c2c694505b41b8987c4885a618e1a32612b43a4935a208a3c9c956b22d02"),
@@ -39,7 +39,7 @@ var artifacts = map[string]entry{
 			plain(haasBase, "decoder_joint.onnx", "joint", 7893705, "4b3e45d2570df3050f403e4394738910d6ee91c252701e2c87ff82712adfa871"),
 			plain(haasBase, "vocab.json", "vocabulary", 23661, "156c91933e9297a962ace483cf6a82af744e973c68ed6087b9b283ea0ed5c0d0"),
 		}}},
-	Parakeet: {Artifact: Artifact{Name: "Parakeet TDT 0.6B v2 int8", MemoryBytes: 1354338304, Languages: recognizerLanguages(Parakeet),
+	Parakeet: {Artifact: Artifact{Name: "Parakeet TDT 0.6B v2 int8", MemoryBytes: 1354338304,
 		Licenses: []License{{Name: "CC-BY-4.0", URL: "https://creativecommons.org/licenses/by/4.0/", Covers: "NVIDIA weights and ONNX conversion"}, {Name: "MIT", URL: "https://github.com/istupakov/onnx-asr/blob/v0.12.0/LICENSE", Covers: "onnx-asr feature extractor"}},
 		Sources: []Source{
 			plain(parakeetBase, "encoder-model.int8.onnx", "encoder", 652184014, "3e0581fda6ab843888b51e56d7ee78b6d5bc3237ec113af1f732d1d5286aa155"),
@@ -49,7 +49,7 @@ var artifacts = map[string]entry{
 				{Path: "nemo128.onnx", Role: "features", Member: "onnx_asr/preprocessors/data/nemo128.onnx", Size: 138824, SHA256: "5b4a84c52eeaa615dc46d781cc7e4598f9b432184831d57493c48adcd01371a9"},
 			}},
 		}}},
-	ParakeetV3: {Artifact: Artifact{Name: "Parakeet TDT 0.6B v3 int8", MemoryBytes: 1349873664, Languages: recognizerLanguages(ParakeetV3),
+	ParakeetV3: {Artifact: Artifact{Name: "Parakeet TDT 0.6B v3 int8", MemoryBytes: 1349873664,
 		Licenses: []License{{Name: "CC-BY-4.0", URL: "https://creativecommons.org/licenses/by/4.0/", Covers: "NVIDIA weights and ONNX conversion"}, {Name: "MIT", URL: "https://github.com/istupakov/onnx-asr/blob/v0.12.0/LICENSE", Covers: "onnx-asr feature extractor"}},
 		Sources: []Source{
 			plain(parakeetV3Base, "encoder-model.int8.onnx", "encoder", 652183999, "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09"),

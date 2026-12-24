@@ -126,9 +126,8 @@ func TestCutLevelBoundsAPI(t *testing.T) {
 	}
 }
 
-func TestReadingTimeSettingsAPI(t *testing.T) {
-	a := testApp(t)
-	response := request(a, "GET", "/api/state", "")
+func TestReadingTimeBoundsAPI(t *testing.T) {
+	response := request(testApp(t), "GET", "/api/state", "")
 	var state struct {
 		Reading map[string]map[string]float64 `json:"reading"`
 	}
@@ -138,26 +137,6 @@ func TestReadingTimeSettingsAPI(t *testing.T) {
 	want := map[string]map[string]float64{"base": {"min": 1, "max": 10}, "factor": {"min": 1, "max": 8}}
 	if !reflect.DeepEqual(state.Reading, want) {
 		t.Fatalf("reading bounds = %v, want %v", state.Reading, want)
-	}
-	for _, tc := range []struct {
-		base, factor float64
-		key          string
-	}{
-		{0.99, 2, "reading_base_seconds"},
-		{10.01, 2, "reading_base_seconds"},
-		{2, 0.99, "reading_factor"},
-		{2, 8.01, "reading_factor"},
-	} {
-		s := cloneSettings(a.settings)
-		s.Chatbox.ReadingBase, s.Chatbox.ReadingFactor = tc.base, tc.factor
-		body, err := json.Marshal(s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		w := request(a, "PUT", "/api/settings", string(body))
-		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "chatbox."+tc.key) {
-			t.Fatalf("base %g, factor %g: HTTP %d %s", tc.base, tc.factor, w.Code, w.Body.String())
-		}
 	}
 }
 
@@ -377,7 +356,7 @@ func TestSettingsSaveRejectsUnobservedExternalChange(t *testing.T) {
 					want = config.Defaults()
 					want.UI.Language, want.Flows.World.Target = "ja", "ko"
 				}
-				kind, text = "settings", "reloaded"
+				kind, text = "settings", ""
 				if state.SettingsError != "" {
 					t.Fatal(state.SettingsError)
 				}

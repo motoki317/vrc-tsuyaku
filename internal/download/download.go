@@ -37,13 +37,10 @@ const (
 	PhaseDownload Phase = "download"
 	// PhaseVerify reports verification and extraction of the source's installed files without advancing byte counts.
 	PhaseVerify Phase = "verify"
-	// PhaseInstalled reports that the artifact has been published.
-	PhaseInstalled Phase = "installed"
 )
 
 // Progress reports downloaded source bytes across the artifact. Download and verify repeat for each source.
 type Progress struct {
-	ArtifactID        string
 	Phase             Phase
 	Downloaded, Total int64
 }
@@ -174,7 +171,7 @@ func (m *Manager) RemoveLeftovers(ctx context.Context) error {
 // staging files and preserves an existing installation. Each retry starts from
 // the beginning. A nil result means the artifact is installed.
 // On ErrCleanup, keep the installed state, report the error, and ask the user to
-// remove the leftover directory named in the error. Download still reports PhaseInstalled to a nonnil notify.
+// remove the leftover directory named in the error.
 // The caller must invoke Download only in response to the user's download action, and only
 // after the user accepts the license of an artifact with an AcceptanceKey.
 // notify, if nonnil, runs synchronously and must not call this Manager's methods.
@@ -253,15 +250,7 @@ func (m *Manager) install(ctx context.Context, a catalog.Artifact, notify func(P
 		return err
 	}
 	committed = true
-	err = errors.Join(err, m.retirePrevious(a.ID))
-	if notify != nil {
-		var total int64
-		for _, s := range a.Sources {
-			total += s.Size
-		}
-		notify(Progress{ArtifactID: a.ID, Phase: PhaseInstalled, Downloaded: total, Total: total})
-	}
-	return err
+	return errors.Join(err, m.retirePrevious(a.ID))
 }
 
 func publish(root *os.Root, stage, id string) error {

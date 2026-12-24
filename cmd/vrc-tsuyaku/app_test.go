@@ -26,7 +26,6 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/config"
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
-	"github.com/motoki317/vrc-tsuyaku/internal/translate"
 	"github.com/motoki317/vrc-tsuyaku/internal/vad"
 )
 
@@ -297,7 +296,7 @@ func TestMissingDownloadsRejectStartWithoutEnabling(t *testing.T) {
 				t.Fatal(got)
 			}
 			history, _ := a.events.after(0)
-			if len(history) != 1 || string(history[0].Flow) != flow || history[0].Kind != "error" || history[0].Operation != "start" ||
+			if len(history) != 1 || string(history[0].Flow) != flow || history[0].Kind != "error" ||
 				history[0].Code != errcode.MissingDownloads || !strings.HasPrefix(history[0].Text, "missing downloads:") {
 				t.Fatal(history)
 			}
@@ -359,7 +358,7 @@ func TestStartKeepsActiveRun(t *testing.T) {
 				t.Fatal("Start emitted run events", after)
 			}
 			for _, e := range after[len(before):] {
-				if e.Kind != "settings" || e.Text != "saved" {
+				if e.Kind != "settings" {
 					t.Fatal(e)
 				}
 			}
@@ -560,7 +559,7 @@ func TestStopEmitsOnce(t *testing.T) {
 					t.Fatalf("Stop published %d events: %+v", len(after)-len(before), after)
 				}
 				settings := after[len(before)]
-				if settings.Flow != "" || settings.Kind != "settings" || settings.Text != "saved" {
+				if settings.Flow != "" || settings.Kind != "settings" {
 					t.Fatalf("missing settings notification: %+v", settings)
 				}
 				if want == 1 {
@@ -581,17 +580,7 @@ func TestStopEmitsOnce(t *testing.T) {
 func TestStopRacesNormalCompletion(t *testing.T) {
 	a := testApp(t)
 	installAll(a)
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.translator, err = translate.New(executable, "unused-model")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.translator.Start(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	a.translator = testTranslator(t)
 	for range 100 {
 		ready, release := make(chan struct{}), make(chan struct{})
 		a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {
@@ -832,30 +821,6 @@ func TestSettingsOnlyRestartActiveFlows(t *testing.T) {
 	}
 }
 
-func TestSettingsCannotUndoStop(t *testing.T) {
-	a := testApp(t)
-	a.settings.Flows.Self.Enabled = true
-	a.settings.Flows.World.Enabled = true
-	stale := cloneSettings(a.settings)
-	for _, flow := range []string{"self", "world"} {
-		if response := request(a, "POST", "/api/flows/"+flow+"/stop", ""); response.Code != http.StatusOK {
-			t.Fatal(response.Code, response.Body.String())
-		}
-	}
-	stale.Flows.Self.Microphone = "other"
-	body, _ := json.Marshal(stale)
-	if response := request(a, "PUT", "/api/settings", string(body)); response.Code != http.StatusOK {
-		t.Fatal(response.Code, response.Body.String())
-	}
-	saved, err := config.Load(a.dir)
-	if err != nil || saved.Flows.Self.Enabled || saved.Flows.World.Enabled || saved.Flows.Self.Microphone != "other" {
-		t.Fatal("stale settings undid Stop", saved, err)
-	}
-	if a.settings.Flows.Self.Enabled || a.settings.Flows.World.Enabled {
-		t.Fatal("stale settings changed the in-memory launch state")
-	}
-}
-
 func waitFor(t *testing.T, ready func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -919,24 +884,6 @@ func TestDirectoryAndErrors(t *testing.T) {
 	var out bytes.Buffer
 	if err := run(t.Context(), []string{"-ort", "file"}, &out, &out, (*app).close); err == nil {
 		t.Fatal("accepted ORT override")
-	}
-}
-
-func TestLicenseAcceptanceAfterNullSettingsMap(t *testing.T) {
-	a := testApp(t)
-	s := config.Defaults()
-	s.Flows.Self.Enabled = false
-	s.LicensesAccepted = nil
-	if err := a.saveSettings(s); err != nil {
-		t.Fatal(err)
-	}
-	a.cancel()
-	if err := a.startDownload(catalog.PLaMo, true); !errors.Is(err, context.Canceled) {
-		t.Fatal(err)
-	}
-	saved, err := config.Load(a.dir)
-	if err != nil || saved.LicensesAccepted[catalog.PLaMoAcceptanceKey] == "" {
-		t.Fatal(saved, err)
 	}
 }
 

@@ -19,16 +19,6 @@ import (
 // settingsPollInterval keeps external edits responsive without a file watcher for each OS.
 const settingsPollInterval = 250 * time.Millisecond
 
-type settingsText string
-
-const (
-	settingsSaved settingsText = "saved"
-	// settingsReloaded means the app loaded an external edit.
-	settingsReloaded settingsText = "reloaded"
-	// settingsChanged means the app stopped a flow without saving.
-	settingsChanged settingsText = "changed"
-)
-
 type settingsFileState struct {
 	modified time.Time
 	size     int64
@@ -74,7 +64,7 @@ func (a *app) writeSettings(s config.Settings) error {
 }
 
 func (a *app) watchSettings() {
-	a.settingsWG.Go(func() {
+	a.background.Go(func() {
 		ticker := time.NewTicker(settingsPollInterval)
 		defer ticker.Stop()
 		for {
@@ -120,15 +110,12 @@ func (a *app) reloadSettingsFile(stamp settingsFileState, data []byte, err error
 		a.emit("", pipeline.KindError, message)
 		return
 	}
-	a.applySettings(a.preserveControls(s), settingsReloaded)
+	a.applySettings(a.preserveControls(s))
 }
 
 func cloneSettings(s config.Settings) config.Settings {
 	s.Glossary = append([]glossary.Entry{}, s.Glossary...)
 	s.LicensesAccepted = maps.Clone(s.LicensesAccepted)
-	if s.LicensesAccepted == nil {
-		s.LicensesAccepted = make(map[string]string)
-	}
 	return s
 }
 
@@ -148,7 +135,7 @@ func (a *app) saveSettings(s config.Settings) error {
 	if err := a.writeSettings(s); err != nil {
 		return err
 	}
-	a.applySettings(s, settingsSaved)
+	a.applySettings(s)
 	return nil
 }
 
@@ -162,7 +149,7 @@ func (a *app) preserveControls(s config.Settings) config.Settings {
 	return s
 }
 
-func (a *app) applySettings(s config.Settings, text settingsText) {
+func (a *app) applySettings(s config.Settings) {
 	a.mu.Lock()
 	old := a.settings
 	translatorChanged := old.Translator != s.Translator
@@ -210,5 +197,5 @@ func (a *app) applySettings(s config.Settings, text settingsText) {
 	for _, name := range restart {
 		_ = a.start(name, s)
 	}
-	a.emit("", kindSettings, string(text))
+	a.emit("", kindSettings, "")
 }

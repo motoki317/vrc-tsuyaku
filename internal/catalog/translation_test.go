@@ -32,10 +32,6 @@ func TestLanguages(t *testing.T) {
 		}
 		seen[language.Code] = true
 		for _, goos := range []string{"linux", "windows"} {
-			a, err := Lookup(language.Recognizer, goos)
-			if err != nil || (!language.Auto && !slices.Contains(a.Languages, language.Code)) || slices.Contains(a.Languages, "auto") {
-				t.Fatalf("recognizer %s: %+v, %v", language.Code, a, err)
-			}
 			for _, translator := range languages.Translators {
 				required, err := Required(language.Code, translator.ID)
 				if err != nil || !reflect.DeepEqual(required, append(slices.Clone(languages.CommonArtifacts), translator.Artifact, language.Recognizer)) {
@@ -55,12 +51,6 @@ func TestLanguages(t *testing.T) {
 		}
 		if _, err := Required(invalid, DefaultTranslator()); err == nil {
 			t.Fatalf("accepted requirements for %q", invalid)
-		}
-	}
-	for _, translator := range languages.Translators {
-		model, _ := Lookup(translator.Artifact, "linux")
-		if !reflect.DeepEqual(model.Languages, languages.Targets) {
-			t.Fatal("model languages differ from targets")
 		}
 	}
 }

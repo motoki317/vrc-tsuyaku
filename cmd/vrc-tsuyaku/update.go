@@ -33,7 +33,7 @@ type updateState struct {
 }
 
 func (a *app) checkUpdate(releaseURL string, client *http.Client) {
-	a.updateWG.Go(func() {
+	a.background.Go(func() {
 		update := fetchUpdate(a.ctx, releaseURL, client, a.info.rawVersion)
 		a.mu.Lock()
 		a.update = update

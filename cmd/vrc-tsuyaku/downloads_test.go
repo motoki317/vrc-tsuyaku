@@ -19,7 +19,6 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/download"
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
-	"github.com/motoki317/vrc-tsuyaku/internal/translate"
 )
 
 func seedSafeFlowSettings(t *testing.T, a *app) {
@@ -213,17 +212,7 @@ func TestLanguageChangeStartsAfterRecognizerDownload(t *testing.T) {
 				missing, spoken = catalog.Haas, "ja"
 			}
 			a, starts := pendingDownloadApp(t, missing)
-			executable, err := os.Executable()
-			if err != nil {
-				t.Fatal(err)
-			}
-			a.translator, err = translate.New(executable, "unused-model")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := a.translator.Start(t.Context()); err != nil {
-				t.Fatal(err)
-			}
+			a.translator = testTranslator(t)
 			a.prepare = func(ctx context.Context, name config.Flow, s config.Settings) (pipeline.Stages, error) {
 				if string(name) != flow {
 					t.Errorf("started unrelated flow %s", name)

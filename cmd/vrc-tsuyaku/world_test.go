@@ -95,7 +95,7 @@ func TestWorldCapture(t *testing.T) {
 		if err := decoder.Decode(&e); err != nil {
 			t.Fatal(err)
 		}
-		if e.Flow == "" && e.Kind == "settings" && e.Text == "saved" {
+		if e.Flow == "" && e.Kind == "settings" {
 			continue
 		}
 		if e.Flow != "world" {
