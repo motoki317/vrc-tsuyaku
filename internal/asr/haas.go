@@ -61,13 +61,14 @@ func newHaas(engine *Engine, files catalog.HaasFiles) (*Haas, error) {
 	h := &Haas{mel: mel, engine: engine, vocab: vocab, hints: newHintVocabulary(vocab, false)}
 	for _, spec := range []struct {
 		name, path string
+		threads    int
 		session    **ort.Session
 	}{
-		{"encoder", files.Encoder, &h.encoder},
-		{"prediction", files.Decoder, &h.step},
-		{"joint", files.Joint, &h.joint},
+		{"encoder", files.Encoder, encoderThreads, &h.encoder},
+		{"prediction", files.Decoder, 1, &h.step},
+		{"joint", files.Joint, 1, &h.joint},
 	} {
-		*spec.session, err = engine.session(spec.path, 4)
+		*spec.session, err = engine.session(spec.path, spec.threads)
 		if err != nil {
 			h.close()
 			return nil, fmt.Errorf("load Haas %s: %w", spec.name, err)

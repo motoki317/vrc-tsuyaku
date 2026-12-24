@@ -53,13 +53,14 @@ func newParakeet(engine *Engine, files catalog.ParakeetFiles) (*Parakeet, error)
 	p := &Parakeet{engine: engine, vocab: vocab, blank: len(vocab) - 1, hints: newHintVocabulary(vocab, true)}
 	for _, spec := range []struct {
 		name, path string
+		threads    int
 		session    **ort.Session
 	}{
-		{"features", files.Features, &p.features},
-		{"encoder", files.Encoder, &p.encoder},
-		{"decoder/joint", files.DecoderJoint, &p.decoderJoint},
+		{"features", files.Features, 1, &p.features},
+		{"encoder", files.Encoder, encoderThreads, &p.encoder},
+		{"decoder/joint", files.DecoderJoint, 1, &p.decoderJoint},
 	} {
-		*spec.session, err = engine.session(spec.path, 4)
+		*spec.session, err = engine.session(spec.path, spec.threads)
 		if err != nil {
 			p.close()
 			return nil, fmt.Errorf("load Parakeet %s: %w", spec.name, err)

@@ -103,7 +103,7 @@ func TestParakeetCPUParity(t *testing.T) {
 			t.Logf("%d/%d identical", i+1, len(refs))
 		}
 	}
-	t.Logf("Parakeet v2 int8, four threads: %d/%d identical", len(refs), len(refs))
+	t.Logf("Parakeet v2 int8: %d/%d identical", len(refs), len(refs))
 }
 
 // TestParakeetV3CPUParity compares token IDs and both renderings of the transcript on Linux.
