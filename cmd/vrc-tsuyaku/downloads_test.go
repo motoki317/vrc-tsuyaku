@@ -34,6 +34,7 @@ func seedSafeFlowSettings(t *testing.T, a *app) {
 }
 
 func installAll(a *app, missing ...string) {
+	a.checkInstalled = func(_ context.Context, id, _ string) (bool, error) { return !slices.Contains(missing, id), nil }
 	for id, state := range a.artifacts {
 		if slices.Contains(missing, id) {
 			continue
