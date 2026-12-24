@@ -9,7 +9,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
 	"github.com/motoki317/vrc-tsuyaku/internal/config"
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 	"github.com/motoki317/vrc-tsuyaku/internal/glossary"
@@ -152,21 +151,12 @@ func (a *app) preserveControls(s config.Settings) config.Settings {
 func (a *app) applySettings(s config.Settings) {
 	a.mu.Lock()
 	old := a.settings
-	translatorChanged := old.Translator != s.Translator
 	var restart []config.Flow
 	for _, name := range config.FlowNames() {
-		oldSpoken, _ := old.Flows.Languages(name)
-		newSpoken, _ := s.Flows.Languages(name)
-		oldLanguage, _ := catalog.Spoken(oldSpoken)
-		newLanguage, _ := catalog.Spoken(newSpoken)
-		requirementsChanged := translatorChanged || oldLanguage.Recognizer != newLanguage.Recognizer
-		changed := requirementsChanged
-		if name == config.Self {
-			changed = changed || old.Flows.Self.Microphone != s.Flows.Self.Microphone || old.Chatbox.Address != s.Chatbox.Address
-		}
+		before, after := needsOf(name, old), needsOf(name, s)
 		status := a.flows[name].status
-		waiting := requirementsChanged && s.Flows.Enabled(name) && status.waitingForModel()
-		if changed && (status.active() || waiting) {
+		waiting := s.Flows.Enabled(name) && status.waitingForModel()
+		if (status.active() && before != after) || (waiting && before.flowModels != after.flowModels) {
 			restart = append(restart, name)
 		}
 	}
@@ -175,11 +165,10 @@ func (a *app) applySettings(s config.Settings) {
 	for _, name := range restart {
 		a.stop(name)
 	}
-	if translatorChanged && a.translator != nil {
-		if err := a.translator.Close(); err != nil {
+	if old.Translator != s.Translator {
+		if err := a.models.closeTranslator(); err != nil {
 			a.emitError(err)
 		}
-		a.translator = nil
 	}
 	a.mu.Lock()
 	for _, name := range config.FlowNames() {

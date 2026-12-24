@@ -44,29 +44,28 @@ func TestTranslatorChangeRestartsBothFlows(t *testing.T) {
 					t.Fatal(err)
 				}
 				old := testTranslator(t)
-				a.translator = old
-				type preparation struct{ flow, translator string }
-				prepared := make(chan preparation, 4)
-				a.prepare = func(ctx context.Context, flow config.Flow, s config.Settings) (pipeline.Stages, error) {
-					if s.Translator != initial.ID {
+				a.models.translator = old
+				prepared := make(chan string, 4)
+				a.prepare = func(ctx context.Context, flow config.Flow, needs flowNeeds) (pipeline.Stages, error) {
+					if needs.translator != initial.Artifact {
 						if code := errcode.Of(old.Wait(ctx)); code != errcode.TranslatorExited {
 							t.Errorf("old supervisor survived switch: %s", code)
 						}
 						select {
-						case a.modelTurn <- struct{}{}:
+						case a.models.turn <- struct{}{}:
 						case <-ctx.Done():
 							return pipeline.Stages{}, ctx.Err()
 						}
-						if a.translator == nil {
-							a.translator = testTranslator(t)
+						if a.models.translator == nil {
+							a.models.translator = testTranslator(t)
 						}
-						<-a.modelTurn
+						<-a.models.turn
 					}
-					prepared <- preparation{string(flow), s.Translator}
+					prepared <- needs.translator
 					stopped := func() {
 						a.mu.Lock()
 						defer a.mu.Unlock()
-						if a.settings.Translator != s.Translator {
+						if needsOf(flow, a.settings) != needs {
 							t.Error("published new translator before old flow stopped")
 						}
 					}
@@ -106,14 +105,14 @@ func TestTranslatorChangeRestartsBothFlows(t *testing.T) {
 					t.Fatal(err)
 				}
 				for range 2 {
-					if got := <-prepared; got.translator != s.Translator {
+					if got := <-prepared; got != needsOf(config.Self, s).translator {
 						t.Fatal("wrong restarted translator", got)
 					}
 				}
 				a.mu.Lock()
 				replaced := a.flows["self"] != oldSelf && a.flows["world"] != oldWorld
 				a.mu.Unlock()
-				if !replaced || a.translator == old || a.translator == nil {
+				if !replaced || a.models.translator == old || a.models.translator == nil {
 					t.Fatal("switch did not replace both flows and their supervisor")
 				}
 				saved, err := config.Load(a.dir)
@@ -129,19 +128,19 @@ func TestTranslatorChangeClosesIdleSupervisor(t *testing.T) {
 	a := testApp(t)
 	a.settings.Translator = catalog.Translator2B
 	old := testTranslator(t)
-	a.translator = old
+	a.models.translator = old
 	s := cloneSettings(a.settings)
 	if err := a.saveSettings(s); err != nil {
 		t.Fatal(err)
 	}
-	if a.translator != old {
+	if a.models.translator != old {
 		t.Fatal("unchanged translator closed the idle server")
 	}
 	s.Translator = catalog.Translator08B
 	if err := a.saveSettings(s); err != nil {
 		t.Fatal(err)
 	}
-	if a.translator != nil || errcode.Of(old.Wait(t.Context())) != errcode.TranslatorExited {
+	if a.models.translator != nil || errcode.Of(old.Wait(t.Context())) != errcode.TranslatorExited {
 		t.Fatal("idle server survived translator change")
 	}
 }
@@ -198,15 +197,14 @@ func TestLanguageChangeResumesWaitingFlow(t *testing.T) {
 	for _, flow := range []string{"self", "world"} {
 		t.Run(flow, func(t *testing.T) {
 			a, starts := pendingDownloadApp(t, catalog.ParakeetV3)
-			a.translator = testTranslator(t)
+			a.models.translator = testTranslator(t)
 			a.settings.Flows.World.Spoken = catalog.Japanese
 			if err := a.writeSettings(a.settings); err != nil {
 				t.Fatal(err)
 			}
-			a.prepare = func(_ context.Context, name config.Flow, s config.Settings) (pipeline.Stages, error) {
-				spoken, _ := s.Flows.Languages(name)
-				if string(name) != flow || spoken != catalog.Japanese {
-					t.Errorf("prepared %s with language %s, want %s with Japanese", name, spoken, flow)
+			a.prepare = func(_ context.Context, name config.Flow, needs flowNeeds) (pipeline.Stages, error) {
+				if string(name) != flow || needs.recognizer != catalog.Haas {
+					t.Errorf("prepared %s with %s, want %s with %s", name, needs.recognizer, flow, catalog.Haas)
 				}
 				starts.Add(1)
 				return pipeline.Stages{

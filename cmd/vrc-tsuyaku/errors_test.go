@@ -24,7 +24,7 @@ func TestFlowErrorCodeInStateAndEvents(t *testing.T) {
 			}
 			installAll(a)
 			failure := errors.New("source diagnostic")
-			a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {
+			a.prepare = func(context.Context, config.Flow, flowNeeds) (pipeline.Stages, error) {
 				if code == errcode.Unknown {
 					return pipeline.Stages{}, failure
 				}

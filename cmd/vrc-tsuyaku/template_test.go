@@ -128,11 +128,11 @@ func TestTemplateSettingsAPI(t *testing.T) {
 func TestWorldFlowUsesDefaultTemplate(t *testing.T) {
 	a := testApp(t)
 	installAll(a)
-	a.translator = testTranslator(t)
+	a.models.translator = testTranslator(t)
 	a.settings.Chatbox.Template = "{{.Translation}}"
 	originals := []string{strings.Repeat("a", 80), strings.Repeat("b", 80), "c"}
 	transcript := make(chan string)
-	a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {
+	a.prepare = func(context.Context, config.Flow, flowNeeds) (pipeline.Stages, error) {
 		return pipeline.Stages{
 			Source: recordingSource(func(ctx context.Context, consume func([]float32) error) error {
 				for _, text := range originals {
@@ -205,14 +205,14 @@ func TestTemplateEditsAndErrorsKeepFlowRunning(t *testing.T) {
 	a.settings.Flows.Self.Microphone = "synthetic"
 	a.settings.Chatbox.Address = listener.LocalAddr().String()
 	a.settings.Chatbox.Template = `{{if eq .Original "1"}}partial {{index .Translation 100}}{{else}}` + chatbox.DefaultTemplate + `{{end}}`
-	a.queue, err = chatbox.New(a.settings.Chatbox.Address)
+	a.models.queue, err = chatbox.New(a.settings.Chatbox.Address)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.translator = testTranslator(t)
+	a.models.translator = testTranslator(t)
 	input := make(chan struct{}, 1)
 	translating, release := make(chan struct{}), make(chan struct{})
-	a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {
+	a.prepare = func(context.Context, config.Flow, flowNeeds) (pipeline.Stages, error) {
 		i := 0
 		return pipeline.Stages{
 			Source: recordingSource(func(ctx context.Context, consume func([]float32) error) error {
@@ -247,7 +247,7 @@ func TestTemplateEditsAndErrorsKeepFlowRunning(t *testing.T) {
 				}
 				return "translation " + phrase, nil
 			},
-			Send: a.queue.Send,
+			Send: a.models.queue.Send,
 		}, nil
 	}
 	if err := a.changeFlow("self", "start"); err != nil {

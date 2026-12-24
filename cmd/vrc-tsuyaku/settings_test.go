@@ -38,7 +38,7 @@ func TestExternalSettingsApplyLikePageSave(t *testing.T) {
 			}
 			installAll(a)
 			var self, world atomic.Int32
-			a.prepare = func(ctx context.Context, name config.Flow, _ config.Settings) (pipeline.Stages, error) {
+			a.prepare = func(ctx context.Context, name config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 				if name == "self" {
 					self.Add(1)
 				} else {
@@ -398,7 +398,7 @@ func TestStopWithInvalidExternalSettings(t *testing.T) {
 				a.settings.Chatbox.Address = "127.0.0.1:47123"
 				installAll(a)
 				started := make(chan struct{})
-				a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
+				a.prepare = func(ctx context.Context, _ config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 					close(started)
 					<-ctx.Done()
 					return pipeline.Stages{}, ctx.Err()
@@ -444,7 +444,7 @@ func TestStopWhenSettingsCannotBeSaved(t *testing.T) {
 	a := testApp(t)
 	installAll(a)
 	started := make(chan struct{})
-	a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
+	a.prepare = func(ctx context.Context, _ config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 		close(started)
 		<-ctx.Done()
 		return pipeline.Stages{}, ctx.Err()

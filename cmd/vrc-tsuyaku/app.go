@@ -4,21 +4,17 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"errors"
 	"runtime"
 	"runtime/debug"
 	"sync"
 	"time"
 
-	"github.com/motoki317/vrc-tsuyaku/internal/asr"
 	"github.com/motoki317/vrc-tsuyaku/internal/audio"
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
-	"github.com/motoki317/vrc-tsuyaku/internal/chatbox"
 	"github.com/motoki317/vrc-tsuyaku/internal/config"
 	"github.com/motoki317/vrc-tsuyaku/internal/download"
 	"github.com/motoki317/vrc-tsuyaku/internal/instance"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
-	"github.com/motoki317/vrc-tsuyaku/internal/translate"
 )
 
 // defaultCloseGrace gives a reloaded page time to reopen its event stream.
@@ -52,19 +48,15 @@ type app struct {
 	kill          func(int) error
 	// operations serializes settings, flow and storage changes, including close.
 	// Callers must hold it while calling start or stop.
-	operations   sync.Mutex
-	background   sync.WaitGroup
-	downloadsWG  sync.WaitGroup
-	modelTurn    chan struct{}
-	engine       *asr.Engine
-	translator   *translate.Supervisor
-	priority     pipeline.Priority
-	chatbox      pipeline.Chatbox
-	queue        *chatbox.Queue
-	queueAddress string
-	source       func(flowName config.Flow, microphoneID string) audio.Source
+	operations  sync.Mutex
+	background  sync.WaitGroup
+	downloadsWG sync.WaitGroup
+	models      models
+	priority    pipeline.Priority
+	chatbox     pipeline.Chatbox
+	source      func(flowName config.Flow, microphoneID string) audio.Source
 	// start must call any returned Stages.Close, even on preparation error or cancellation.
-	prepare          func(ctx context.Context, flowName config.Flow, settings config.Settings) (pipeline.Stages, error)
+	prepare          func(ctx context.Context, flowName config.Flow, needs flowNeeds) (pipeline.Stages, error)
 	downloadArtifact func(context.Context, string, string, func(download.Progress)) error
 	checkInstalled   func(ctx context.Context, id, goos string) (bool, error)
 	open             func(string) error
@@ -84,10 +76,15 @@ func newApp(ctx context.Context, dir string) (*app, error) {
 		closeGrace:   defaultCloseGrace,
 		instancePoll: time.Second, stopGrace: defaultStopGrace, killGrace: defaultKillGrace,
 		kill:      killProcess,
-		artifacts: make(map[string]artifactState), flows: make(map[config.Flow]*flowRun), modelTurn: make(chan struct{}, 1),
+		artifacts: make(map[string]artifactState), flows: make(map[config.Flow]*flowRun),
 		source: flowSource, open: openFile,
 	}
-	a.prepare = a.prepareModels
+	a.models = models{artifactDir: a.artifactDir, turn: make(chan struct{}, 1)}
+	a.prepare = func(ctx context.Context, name config.Flow, needs flowNeeds) (pipeline.Stages, error) {
+		stages, err := a.models.prepare(ctx, name, needs)
+		stages.Source = a.source(name, needs.microphone)
+		return stages, err
+	}
 	a.downloadArtifact = manager.Download
 	a.checkInstalled = manager.CheckInstalled
 	a.settingsFile = a.statSettings()
@@ -164,15 +161,5 @@ func (a *app) close() error {
 	a.downloadsWG.Wait()
 	a.operations.Lock()
 	defer a.operations.Unlock()
-	if a.engine != nil {
-		a.engine.Close()
-	}
-	var err error
-	if a.translator != nil {
-		err = a.translator.Close()
-	}
-	if a.queue != nil {
-		err = errors.Join(err, a.queue.Close())
-	}
-	return err
+	return a.models.close()
 }

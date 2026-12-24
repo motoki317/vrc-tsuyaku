@@ -109,12 +109,12 @@ func levelTestApp(t *testing.T) (*app, map[string]levelFlowInput) {
 	t.Helper()
 	a := testApp(t)
 	installAll(a)
-	a.translator = testTranslator(t)
+	a.models.translator = testTranslator(t)
 	inputs := make(map[string]levelFlowInput)
 	for _, name := range []string{"self", "world"} {
 		inputs[name] = levelFlowInput{make(chan []float32), make(chan float32, 1), make(chan error, 1)}
 	}
-	a.prepare = func(_ context.Context, name config.Flow, _ config.Settings) (pipeline.Stages, error) {
+	a.prepare = func(_ context.Context, name config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 		input := inputs[string(name)]
 		return pipeline.Stages{
 			Source: recordingSource(func(ctx context.Context, consume func([]float32) error) error {
@@ -320,7 +320,7 @@ func TestStartKeepsActiveRun(t *testing.T) {
 			a := testApp(t)
 			installAll(a)
 			var starts atomic.Int32
-			a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
+			a.prepare = func(ctx context.Context, _ config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 				starts.Add(1)
 				<-ctx.Done()
 				return pipeline.Stages{}, ctx.Err()
@@ -371,7 +371,7 @@ func TestFailedStartReleasesContext(t *testing.T) {
 	installAll(a)
 	contexts := make(chan context.Context, 1)
 	var releases atomic.Int32
-	a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
+	a.prepare = func(ctx context.Context, _ config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 		contexts <- ctx
 		return pipeline.Stages{Close: func() { releases.Add(1) }}, errors.New("model load failed")
 	}
@@ -408,11 +408,11 @@ func TestFlowReleasesModelsBeforeFinalStatus(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, _ := pendingDownloadApp(t)
-			a.translator = testTranslator(t)
+			a.models.translator = testTranslator(t)
 			prepared, closing, finishClose := make(chan struct{}), make(chan struct{}), make(chan struct{})
 			unblock := sync.OnceFunc(func() { close(finishClose) })
 			t.Cleanup(unblock)
-			a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
+			a.prepare = func(ctx context.Context, _ config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 				stages := pipeline.Stages{
 					Close: func() { close(closing); <-finishClose },
 					Source: recordingSource(func(context.Context, func([]float32) error) error {
@@ -473,17 +473,17 @@ func TestFlowReleasesModelsAfterStopOrRestart(t *testing.T) {
 	for _, phase := range []string{"starting", "running"} {
 		t.Run(phase, func(t *testing.T) {
 			a, _ := pendingDownloadApp(t)
-			a.translator = testTranslator(t)
+			a.models.translator = testTranslator(t)
 			prepared := make(chan string, 2)
 			var active, releases atomic.Int32
-			a.prepare = func(ctx context.Context, _ config.Flow, s config.Settings) (pipeline.Stages, error) {
+			a.prepare = func(ctx context.Context, _ config.Flow, needs flowNeeds) (pipeline.Stages, error) {
 				if active.Add(1) != 1 {
 					t.Error("restart loaded another recognizer before releasing the old one")
 				}
 				stages := pipeline.Stages{
 					Close: func() { active.Add(-1); releases.Add(1) },
 					Source: recordingSource(func(ctx context.Context, _ func([]float32) error) error {
-						prepared <- s.Flows.Self.Spoken
+						prepared <- needs.recognizer
 						<-ctx.Done()
 						return ctx.Err()
 					}),
@@ -492,7 +492,7 @@ func TestFlowReleasesModelsAfterStopOrRestart(t *testing.T) {
 					Translate:   func(context.Context, string, pipeline.PhraseSettings) (string, error) { return "", nil },
 				}
 				if phase == "starting" {
-					prepared <- s.Flows.Self.Spoken
+					prepared <- needs.recognizer
 					<-ctx.Done()
 				}
 				return stages, nil
@@ -500,15 +500,15 @@ func TestFlowReleasesModelsAfterStopOrRestart(t *testing.T) {
 			if err := a.changeFlow("self", "start"); err != nil {
 				t.Fatal(err)
 			}
-			if got := <-prepared; got != catalog.Japanese {
-				t.Fatal("unexpected initial language", got)
+			if got := <-prepared; got != catalog.Haas {
+				t.Fatal("unexpected initial recognizer", got)
 			}
 			s := cloneSettings(a.settings)
 			s.Flows.Self.Spoken = "fr"
 			if err := a.saveSettings(s); err != nil {
 				t.Fatal(err)
 			}
-			if got := <-prepared; got != "fr" || releases.Load() != 1 {
+			if got := <-prepared; got != catalog.ParakeetV3 || releases.Load() != 1 {
 				t.Fatal("language switch did not release its old models", got, releases.Load())
 			}
 			if err := a.changeFlow("self", "stop"); err != nil {
@@ -528,7 +528,7 @@ func TestStopEmitsOnce(t *testing.T) {
 			a.settings.Flows.World.Enabled = true
 			installAll(a)
 			ready := make(chan struct{})
-			a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
+			a.prepare = func(ctx context.Context, _ config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 				close(ready)
 				<-ctx.Done()
 				return pipeline.Stages{}, ctx.Err()
@@ -580,10 +580,10 @@ func TestStopEmitsOnce(t *testing.T) {
 func TestStopRacesNormalCompletion(t *testing.T) {
 	a := testApp(t)
 	installAll(a)
-	a.translator = testTranslator(t)
+	a.models.translator = testTranslator(t)
 	for range 100 {
 		ready, release := make(chan struct{}), make(chan struct{})
-		a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {
+		a.prepare = func(context.Context, config.Flow, flowNeeds) (pipeline.Stages, error) {
 			return pipeline.Stages{
 				Source: recordingSource(func(ctx context.Context, _ func([]float32) error) error {
 					close(ready)
@@ -679,7 +679,7 @@ func TestSettingsAndFlowLifecycle(t *testing.T) {
 	a.mu.Lock()
 	installAll(a)
 	a.mu.Unlock()
-	a.prepare = func(ctx context.Context, name config.Flow, s config.Settings) (pipeline.Stages, error) {
+	a.prepare = func(ctx context.Context, _ config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 		starts.Add(1)
 		<-ctx.Done()
 		return pipeline.Stages{}, ctx.Err()
@@ -744,7 +744,7 @@ func TestSettingsOnlyRestartActiveFlows(t *testing.T) {
 					s.Flows.World.Enabled = flow == "world"
 					a.settings = s
 					var starts atomic.Int32
-					a.prepare = func(ctx context.Context, name config.Flow, _ config.Settings) (pipeline.Stages, error) {
+					a.prepare = func(ctx context.Context, name config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 						if string(name) != flow {
 							t.Errorf("settings started the other flow: %s", name)
 						}
@@ -933,8 +933,8 @@ func TestStopQueuedModelStartup(t *testing.T) {
 	a.mu.Lock()
 	installAll(a)
 	a.mu.Unlock()
-	a.modelTurn <- struct{}{} // Another flow is still initializing its models.
-	defer func() { <-a.modelTurn }()
+	a.models.turn <- struct{}{} // Another flow is still initializing its models.
+	defer func() { <-a.models.turn }()
 	if err := a.changeFlow("world", "start"); err != nil {
 		t.Fatal(err)
 	}

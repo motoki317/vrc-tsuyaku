@@ -423,8 +423,8 @@ func TestLevelsDisappearBeforeModelRelease(t *testing.T) {
 	prepare := a.prepare
 	closing, release := make(chan struct{}), make(chan struct{})
 	defer close(release)
-	a.prepare = func(ctx context.Context, name config.Flow, s config.Settings) (pipeline.Stages, error) {
-		stages, err := prepare(ctx, name, s)
+	a.prepare = func(ctx context.Context, name config.Flow, needs flowNeeds) (pipeline.Stages, error) {
+		stages, err := prepare(ctx, name, needs)
 		stages.Close = func() {
 			close(closing)
 			<-release
@@ -482,7 +482,8 @@ func TestExitFlushesBeforeCancellation(t *testing.T) {
 
 func TestExitCancelsActiveWork(t *testing.T) {
 	a, starts := pendingDownloadApp(t)
-	a.translator = testTranslator(t)
+	translator := testTranslator(t)
+	a.models.translator = translator
 	a.startEnabled()
 	waitFor(t, func() bool { return starts.Load() == 2 })
 	state := a.artifacts[catalog.Haas]
@@ -521,7 +522,7 @@ func TestExitCancelsActiveWork(t *testing.T) {
 			t.Fatalf("%s flow did not finish", name)
 		}
 	}
-	if err := a.translator.Wait(t.Context()); errcode.Of(err) != errcode.TranslatorExited {
+	if err := translator.Wait(t.Context()); errcode.Of(err) != errcode.TranslatorExited {
 		t.Fatalf("llama-server remains active: %v", err)
 	}
 }

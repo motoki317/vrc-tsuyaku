@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 	"sync/atomic"
 
-	"github.com/motoki317/vrc-tsuyaku/internal/asr"
 	"github.com/motoki317/vrc-tsuyaku/internal/audio"
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
 	"github.com/motoki317/vrc-tsuyaku/internal/chatbox"
@@ -16,7 +14,6 @@ import (
 	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 	"github.com/motoki317/vrc-tsuyaku/internal/glossary"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
-	"github.com/motoki317/vrc-tsuyaku/internal/translate"
 )
 
 type flowStatus string
@@ -115,7 +112,7 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 	go func() {
 		defer close(run.done)
 		defer cancel()
-		stages, err := a.prepare(ctx, name, s)
+		stages, err := a.prepare(ctx, name, needsOf(name, s))
 		if err == nil && ctx.Err() == nil {
 			stages.Settings = func() pipeline.PhraseSettings {
 				a.mu.Lock()
@@ -149,7 +146,7 @@ func (a *app) start(name config.Flow, s config.Settings) error {
 			a.mu.Unlock()
 			a.emit(name, kindState, string(flowRunning))
 			stages.Emit = func(e pipeline.Event) { a.events.publish(name, e) }
-			err = a.runStages(ctx, stages)
+			err = a.models.run(ctx, stages)
 			run.clearLevel()
 		}
 		if stages.Close != nil {
@@ -274,108 +271,4 @@ func (a *app) changeFlow(name config.Flow, action flowAction) error {
 		return saveErr
 	}
 	return a.start(name, s)
-}
-
-func (a *app) prepareModels(ctx context.Context, name config.Flow, s config.Settings) (stages pipeline.Stages, err error) {
-	select {
-	case a.modelTurn <- struct{}{}:
-	case <-ctx.Done():
-		return pipeline.Stages{}, ctx.Err()
-	}
-	defer func() { <-a.modelTurn }()
-	if err := ctx.Err(); err != nil {
-		return pipeline.Stages{}, err
-	}
-	if a.engine == nil {
-		a.engine, err = asr.NewEngine(catalog.ORTLibrary(a.artifactDir(catalog.ONNXRuntime)))
-		if err != nil {
-			return pipeline.Stages{}, err
-		}
-	}
-	silero, releaseSilero, err := a.engine.LoadSilero(catalog.SileroModel(a.artifactDir(catalog.Silero)))
-	if err != nil {
-		return pipeline.Stages{}, err
-	}
-	var releaseRecognizer func()
-	release := func() {
-		if releaseRecognizer != nil {
-			releaseRecognizer()
-		}
-		releaseSilero()
-	}
-	stages = pipeline.Stages{Close: release}
-	var recognizer asr.Recognizer
-	spoken, _ := s.Flows.Languages(name)
-	language, ok := catalog.Spoken(spoken)
-	if !ok {
-		return stages, fmt.Errorf("unsupported spoken language %q", spoken)
-	}
-	switch language.Recognizer {
-	case catalog.Haas:
-		recognizer, releaseRecognizer, err = a.engine.LoadHaas(catalog.HaasBundle(a.artifactDir(catalog.Haas)))
-	case catalog.Parakeet, catalog.ParakeetV3:
-		recognizer, releaseRecognizer, err = a.engine.LoadParakeet(catalog.ParakeetBundle(language.Recognizer, a.artifactDir(language.Recognizer)))
-	default:
-		return stages, fmt.Errorf("unsupported recognizer %q", language.Recognizer)
-	}
-	if err != nil {
-		return stages, err
-	}
-	if a.translator == nil {
-		translator, ok := catalog.LookupTranslator(s.Translator)
-		if !ok {
-			return stages, fmt.Errorf("unsupported translator %q", s.Translator)
-		}
-		a.translator, err = translate.New(catalog.LlamaServer(a.artifactDir(catalog.LlamaCPP)), catalog.PLaMoModel(translator.Artifact, a.artifactDir(translator.Artifact)))
-		if err != nil {
-			return stages, err
-		}
-	}
-	if err = a.translator.Start(ctx); err != nil {
-		return stages, err
-	}
-	if name == config.Self {
-		if a.queue == nil || a.queueAddress != s.Chatbox.Address {
-			if a.queue != nil {
-				_ = a.queue.Close()
-				a.queue = nil
-			}
-			a.queue, err = chatbox.New(s.Chatbox.Address)
-			if err != nil {
-				return stages, err
-			}
-			a.queueAddress = s.Chatbox.Address
-		}
-		stages.Send = a.queue.Send
-		stages.WaitForToken = a.queue.Wait
-		stages.TryPartial = a.queue.TryPartial
-	}
-	stages.Source = a.source(name, s.Flows.Self.Microphone)
-	stages.Probability = silero.NewStream().Probability
-	stages.Recognize = func(ctx context.Context, samples []float32, settings pipeline.PhraseSettings) (string, error) {
-		return recognizer.Transcribe(ctx, samples, glossary.Words(settings.Terms))
-	}
-	bind := func(history *translate.History) pipeline.Translator {
-		return func(ctx context.Context, phrase string, settings pipeline.PhraseSettings) (string, error) {
-			return a.translator.Translate(ctx, settings.SourceLang, settings.TargetLang, phrase, settings.Terms, history)
-		}
-	}
-	stages.TranslatePartial = bind(nil)
-	stages.Translate = bind(&translate.History{Slot: slices.Index(config.FlowNames(), name)})
-	return stages, nil
-}
-
-func (a *app) runStages(ctx context.Context, stages pipeline.Stages) error {
-	ctx, cancel := context.WithCancelCause(ctx)
-	watched := make(chan struct{})
-	go func() {
-		defer close(watched)
-		if err := a.translator.Wait(ctx); err != nil {
-			cancel(err)
-		}
-	}()
-	err := pipeline.Run(ctx, stages)
-	cancel(nil)
-	<-watched
-	return err
 }
