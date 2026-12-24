@@ -292,6 +292,18 @@ test('leaving a refused address or template announces the shown error', async ()
   expect(await announced()).toBe(app.t('error.templateInvalid') + ' bad template');
 });
 
+test('Enter saves the address only after an IME conversion is confirmed', async () => {
+  const enter = async isComposing => {
+    q('address').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing }));
+    await settle();
+  };
+  input('address', 'ろーかる');
+  await enter(true);
+  expect(writes).toHaveLength(0);
+  await enter(false);
+  expect(writes).toHaveLength(1);
+});
+
 test('an accepted address clears the refusal while the next edit stays unsaved', async () => {
   const enter = async () => {
     q('address').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));

@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, Show, flush, untrack } from 'solid-js';
 import { errorMessage } from './i18n.js';
-import { Saved, savedMark, settledSetting } from './setting.jsx';
+import { isSubmitKey, Saved, savedMark, settledSetting } from './setting.jsx';
 
 const tokens = ['{{.Original}}', '{{.Translation}}', '{{.SourceLang}}', '{{.TargetLang}}'];
 const presets = {
@@ -59,7 +59,7 @@ function Address({ app, field, saved }) {
             field.settle();
           }}
           onKeyDown={e => {
-            if (e.key === 'Enter') field.settle();
+            if (isSubmitKey(e)) field.settle();
           }}
         />
       </div>

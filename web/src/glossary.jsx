@@ -2,7 +2,7 @@ import { selectValue } from './select.js';
 import { createEffect, createMemo, createSignal, deep, flush, For, untrack } from 'solid-js';
 import { errorMessage, langTag } from './i18n.js';
 import { Icon } from './icon.jsx';
-import { Saved, savedMark, settledSetting } from './setting.jsx';
+import { isSubmitKey, Saved, savedMark, settledSetting } from './setting.jsx';
 
 const labels = {
   SourceLang: 'label.language',
@@ -201,7 +201,7 @@ export function Glossary({ app }) {
           });
         }}
         onKeyDown={e => {
-          if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT') {
+          if (isSubmitKey(e) && e.target.tagName === 'INPUT') {
             e.preventDefault();
             save();
           }
