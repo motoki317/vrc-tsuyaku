@@ -1,4 +1,4 @@
-import { createEffect, createMemo, For, onSettled } from 'solid-js';
+import { createEffect, createMemo, For, onSettled, untrack } from 'solid-js';
 import { Icon } from './icon.jsx';
 import { flowIcon } from './downloads.js';
 import { eventError, flowLabel, langTag } from './i18n.js';
@@ -11,22 +11,33 @@ const delivery = {
   unfinished: ['circle-slash', 'state.unfinished'],
 };
 
-function lines(self, original, source, translation, target) {
+// Destructuring the props would rebuild both paragraphs on each change and drop the player's text selection.
+function Lines(props) {
+  const self = untrack(() => props.self);
   const from = (
-    <p class={'line ' + (self ? 'primary' : 'secondary')} lang={langTag(source)}>
-      {original}
+    <p class={'line ' + (self ? 'primary' : 'secondary')} lang={langTag(props.source)}>
+      {props.original}
     </p>
   );
   const to = (
-    <p class={'line ' + (self ? 'secondary' : 'primary')} lang={langTag(target)}>
-      {translation}
+    <p class={'line ' + (self ? 'secondary' : 'primary')} lang={langTag(props.target)}>
+      {props.translation}
     </p>
   );
   return self ? [from, to] : [to, from];
 }
 
 function draftLines(flow, draft) {
-  if (draft?.text) return lines(flow === 'self', draft.original, draft.sourceLang, draft.text, draft.targetLang);
+  if (draft?.text)
+    return (
+      <Lines
+        self={flow === 'self'}
+        original={draft.original}
+        source={draft.sourceLang}
+        translation={draft.text}
+        target={draft.targetLang}
+      />
+    );
   return (
     <>
       {draft && (
@@ -76,7 +87,13 @@ function Phrase({ app, row, first, clock }) {
             <Icon name="skip-forward" extra="muted" />
           </span>
         ) : (
-          lines(self, row.original, row.source, translation(), row.target)
+          <Lines
+            self={self}
+            original={row.original}
+            source={row.source}
+            translation={translation()}
+            target={row.target}
+          />
         )}
       </div>
       <span class="meta">
