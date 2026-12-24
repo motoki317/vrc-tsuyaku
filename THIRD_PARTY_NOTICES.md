@@ -148,10 +148,10 @@ No onnx-asr source code is copied.
 ## NVIDIA Parakeet
 
 Model: [nvidia/parakeet-tdt-0.6b-v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2), by NVIDIA. License: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
-ONNX conversion: [istupakov/parakeet-tdt-0.6b-v2-onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/tree/0bbb45a3365852604aef28b538a8f066f4ccaa85), revision `0bbb45a3365852604aef28b538a8f066f4ccaa85`. License: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
+ONNX conversion: [istupakov/parakeet-tdt-0.6b-v2-onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/tree/adf8a747f5575a5305f17542fba5c695b2adea18), revision `adf8a747f5575a5305f17542fba5c695b2adea18`. License: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Model: [nvidia/parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), by NVIDIA. License: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
-ONNX conversion: [istupakov/parakeet-tdt-0.6b-v3-onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/tree/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce), revision `8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce`. License: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
+ONNX conversion: [istupakov/parakeet-tdt-0.6b-v3-onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/tree/96a516af41686ac16739edcdf3f3292d8cab5789), revision `96a516af41686ac16739edcdf3f3292d8cab5789`. License: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
 
 `internal/asr/parakeet.go` runs the converted int8 encoder and decoder/joint weights.
 The app downloads these weights from the ONNX conversion repository.
