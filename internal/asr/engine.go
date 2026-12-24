@@ -26,6 +26,11 @@ type Recognizer interface {
 	Transcribe(context.Context, []float32, []string) (string, error)
 }
 
+// Every other network runs on the calling thread, because the extra threads of a session keep spinning
+// after a run and take cores from the next network. With four threads in each network, recognizing a phrase
+// took 10 to 20% longer and up to three times the CPU time on a busy 24-thread i9-12900K.
+const encoderThreads = 4
+
 var processEngine struct {
 	sync.Mutex
 	active  *Engine
@@ -40,7 +45,7 @@ func RuntimeResident() bool {
 }
 
 // Engine owns the process's ORT environment and all loaded model sessions.
-// Sessions run on the CPU: recognizers use four intra-op threads, Silero uses one.
+// Sessions run on the CPU.
 type Engine struct {
 	mu        sync.RWMutex
 	loads     sync.Mutex
