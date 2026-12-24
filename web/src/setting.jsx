@@ -2,6 +2,9 @@ import { createSignal, onCleanup } from 'solid-js';
 import { Icon } from './icon.jsx';
 import { errorMessage } from './i18n.js';
 
+// Enter also confirms an IME conversion, which must not submit the half-typed text.
+export const isSubmitKey = e => e.key === 'Enter' && !e.isComposing;
+
 export function savedMark(app) {
   const [mark, setMark] = createSignal('');
   let fade;
@@ -78,7 +81,7 @@ export function settledSetting(
         if (!e.currentTarget.contains(e.relatedTarget)) settle();
       },
       onKeyDown: e => {
-        if (e.key === 'Enter') settle();
+        if (isSubmitKey(e)) settle();
       },
     };
   }
