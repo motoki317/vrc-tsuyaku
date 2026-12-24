@@ -29,6 +29,7 @@ export function settledSetting(
     keepOnError = false,
     clearOnInput = false,
     announceErrors = true,
+    onSave,
     describe = e => errorMessage(app.t, e, 'error.notSaved'),
   } = {},
 ) {
@@ -49,6 +50,7 @@ export function settledSetting(
     clearTimeout(timer);
     if (!pending) return;
     const edit = pending;
+    onSave?.(value);
     pending = value = undefined;
     try {
       const changed = await edit.save();

@@ -100,7 +100,7 @@ func TestFullGlossaryPUT(t *testing.T) {
 
 func TestGlossaryValidationHTTP(t *testing.T) {
 	a := testApp(t)
-	if err := a.saveSettings(config.Defaults()); err != nil {
+	if err := a.saveSettings(config.Defaults(), ""); err != nil {
 		t.Fatal(err)
 	}
 	valid := glossary.Entry{SourceLang: "ja", Source: "桔梗", TargetLang: "en", Target: "Kikyo", Reading: "ききょう"}

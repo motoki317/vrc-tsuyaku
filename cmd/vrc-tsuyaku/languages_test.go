@@ -82,7 +82,7 @@ func TestDraftsKeepSpokenLanguage(t *testing.T) {
 			if r.draft != r.final {
 				s := cloneSettings(a.settings)
 				s.Flows.World.Spoken = r.final
-				if err := a.saveSettings(s); err != nil {
+				if err := a.saveSettings(s, ""); err != nil {
 					t.Fatal(err)
 				}
 			}

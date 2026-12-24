@@ -276,3 +276,53 @@ test('retry on a settings conflict preserves external changes and deletion retur
   expect(document.activeElement.id).toBe('glossary-add');
   expect(requests[3].body.Glossary).toEqual([]);
 });
+
+test('a save from an old page wins only for the rows edited here and keeps the order', async () => {
+  const base = [
+    entry('海', 'sea'),
+    entry('語', 'old'),
+    entry('森', 'forest'),
+    entry('山', 'hill'),
+    entry('語', 'unused'),
+  ];
+  state.settings.Glossary = base;
+  push();
+  change(1, 'Target', 'new');
+  add();
+  change(5, 'Target', 'flower');
+  change(5, 'Source', '花');
+  change(5, 'Source', '花見');
+  row(2).querySelector('button').click();
+  await settle();
+  requests[0].resolve(response({ code: 'settings_changed' }, 409));
+  await settle();
+  state.settings.Glossary = [entry('海', 'ocean'), entry('語', 'theirs'), entry('森', 'woods'), entry('花', 'theirs')];
+  requests[1].resolve(response(state));
+  await settle();
+  const merged = [entry('海', 'ocean'), entry('語', 'new'), entry('花', 'theirs'), entry('花見', 'flower')];
+  expect(requests[2].body.Glossary).toEqual(merged);
+  await write(2);
+  expect(merged.map((_, i) => control(i, 'Source').value)).toEqual(['海', '語', '花', '花見']);
+});
+
+test('a word changed back while its first save runs stays', async () => {
+  state.settings.Glossary = [entry('語', 'old')];
+  push();
+  change(0, 'Target', 'new');
+  await save(0);
+  change(0, 'Target', 'old');
+  await save(0);
+  await write(0);
+  expect(requests[1].body.Glossary).toEqual([entry('語', 'old')]);
+});
+
+test('a word that changes while its first save runs is not saved twice', async () => {
+  add();
+  change(0, 'Source', '花');
+  change(0, 'Target', 'flower');
+  await save(0);
+  change(0, 'Source', '花見');
+  await save(0);
+  await write(0);
+  expect(requests[1].body.Glossary).toEqual([entry('花見', 'flower')]);
+});

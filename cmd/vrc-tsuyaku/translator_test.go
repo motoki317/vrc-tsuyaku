@@ -142,7 +142,7 @@ func TestTranslatorChangeRestartsBothFlows(t *testing.T) {
 				if initial.ID == s.Translator {
 					s.Translator = catalog.Translator2B
 				}
-				if err := a.saveSettings(s); err != nil {
+				if err := a.saveSettings(s, ""); err != nil {
 					t.Fatal(err)
 				}
 				for range 2 {
@@ -171,14 +171,14 @@ func TestTranslatorChangeClosesIdleSupervisor(t *testing.T) {
 	old := testTranslator(t)
 	a.models.translator = old
 	s := cloneSettings(a.settings)
-	if err := a.saveSettings(s); err != nil {
+	if err := a.saveSettings(s, ""); err != nil {
 		t.Fatal(err)
 	}
 	if a.models.translator != old {
 		t.Fatal("unchanged translator closed the idle server")
 	}
 	s.Translator = catalog.Translator08B
-	if err := a.saveSettings(s); err != nil {
+	if err := a.saveSettings(s, ""); err != nil {
 		t.Fatal(err)
 	}
 	if a.models.translator != nil || errcode.Of(old.Wait(t.Context())) != errcode.TranslatorExited {
@@ -214,12 +214,12 @@ func TestMissingTranslatorWaitsForExplicitDownload(t *testing.T) {
 		t.Fatal("switch started work without the selected download")
 	}
 	s.Translator = catalog.Translator2B
-	if err := a.saveSettings(s); err != nil {
+	if err := a.saveSettings(s, ""); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool { return starts.Load() == 4 })
 	s.Translator = catalog.Translator08B
-	if err := a.saveSettings(s); err != nil {
+	if err := a.saveSettings(s, ""); err != nil {
 		t.Fatal(err)
 	}
 	if starts.Load() != 4 || downloads.Load() != 0 {
@@ -270,7 +270,7 @@ func TestLanguageChangeResumesWaitingFlow(t *testing.T) {
 				} else {
 					s.Flows.World.Spoken = spoken
 				}
-				if err := a.saveSettings(s); err != nil {
+				if err := a.saveSettings(s, ""); err != nil {
 					t.Fatal(err)
 				}
 				if spoken == "fr" {
@@ -369,7 +369,7 @@ func TestTranslatorChangeKeepsUnrelatedInactiveFlowsStopped(t *testing.T) {
 			}
 			s := cloneSettings(a.settings)
 			s.Translator = catalog.Translator08B
-			if err := a.saveSettings(s); err != nil {
+			if err := a.saveSettings(s, ""); err != nil {
 				t.Fatal(err)
 			}
 			a.mu.Lock()

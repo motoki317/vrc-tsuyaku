@@ -33,6 +33,7 @@ export function fixture() {
     },
     cutLevel: { min: -80, max: -10 },
     reading: { base: { min: 1, max: 10 }, factor: { min: 1, max: 8 } },
+    settingsETag: '"saved"',
     settings: {
       Glossary: [],
       Chatbox: { Address: '127.0.0.1:9000', Template: '{{.Translation}}', ReadingBase: 2, ReadingFactor: 2 },

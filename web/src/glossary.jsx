@@ -15,6 +15,34 @@ const keys = Object.keys(labels);
 const complete = row => !!(row.Source.trim() && row.Target.trim());
 const trim = row => Object.fromEntries(keys.map(k => [k, row[k].trim()]));
 const same = (a, b) => keys.every(k => a[k] === b[k]);
+const word = row => JSON.stringify([row.SourceLang, row.Source.trim(), row.TargetLang]);
+const text = rows => JSON.stringify(rows.map(trim));
+
+// Tells the words that this page showed or sent from those that another page saved since.
+function ownWords() {
+  const glossaries = new Set(),
+    ids = new Map();
+  return {
+    add(rows) {
+      glossaries.add(text(rows));
+      // The first of two equal words is the one in use.
+      for (const row of rows) if (!ids.has(word(row))) ids.set(word(row), row.id);
+    },
+    // Only the rows edited or removed here win over the saved glossary.
+    merge(rows, saved) {
+      if (glossaries.has(text(saved))) return rows.filter(complete);
+      const left = new Map(rows.map(row => [row.id, row]));
+      const merged = saved.flatMap(entry => {
+        const id = ids.get(word(entry)),
+          row = left.get(id);
+        if (id === undefined || (row && !row.edited)) return [entry];
+        left.delete(id);
+        return row && complete(row) ? [row] : [];
+      });
+      return [...merged, ...[...left.values()].filter(row => row.edited && complete(row))];
+    },
+  };
+}
 const fieldName = (app, row, key) =>
   app.t('label.glossaryField', {
     field: app.t(labels[key]),
@@ -23,17 +51,18 @@ const fieldName = (app, row, key) =>
 
 export function Glossary({ app }) {
   let nextId = 0;
+  let own = ownWords();
   const [rows, setRows] = createSignal([]);
   const saved = savedMark(app);
   const editor = settledSetting(
     app,
     (s, rows) => {
-      const entries = rows.filter(complete).map(trim);
+      const entries = own.merge(rows, s.Glossary).map(trim);
       if (entries.length === s.Glossary.length && entries.every((e, i) => same(e, s.Glossary[i]))) return false;
       s.Glossary = entries;
     },
     saved,
-    { keepOnError: true, clearOnInput: true, announceErrors: false },
+    { keepOnError: true, clearOnInput: true, announceErrors: false, onSave: rows => own.add(rows.filter(complete)) },
   );
   const codes = createMemo(() =>
     app.state.languages.targets
@@ -51,6 +80,8 @@ export function Glossary({ app }) {
         return i < incoming.length ? [{ id: row.id, ...incoming[i++] }] : [];
       });
       while (i < incoming.length) next.push({ id: ++nextId, ...incoming[i++] });
+      own = ownWords();
+      own.add(next.filter(complete));
       setRows(next);
     },
   );
@@ -120,7 +151,7 @@ export function Glossary({ app }) {
     const [missing, setMissing] = createSignal([]);
     const edit = (key, value) => {
       if (row()[key] === value) return;
-      const changed = { ...row(), [key]: value };
+      const changed = { ...row(), [key]: value, edited: true };
       if (changed.SourceLang !== 'ja' && changed.TargetLang !== 'ja') changed.Reading = '';
       if (value.trim()) setMissing(list => list.filter(k => k !== key));
       change(rows().map(r => (r.id === changed.id ? changed : r)));

@@ -37,6 +37,7 @@ func (a *app) snapshot() any {
 		App           appInfo                   `json:"app"`
 		Update        updateState               `json:"update"`
 		Settings      config.Settings           `json:"settings"`
+		SettingsETag  string                    `json:"settingsETag"`
 		SettingsError string                    `json:"settingsError,omitempty"`
 		Artifacts     map[string]artifactState  `json:"artifacts"`
 		Flows         map[config.Flow]flowState `json:"flows"`
@@ -46,7 +47,7 @@ func (a *app) snapshot() any {
 		Reading       map[string]bounds         `json:"reading"`
 		CutLevel      bounds                    `json:"cutLevel"`
 		Instance      instanceState             `json:"instance"`
-	}{a.chatbox.Enabled(), a.launch, a.info, a.update, cloneSettings(a.settings), a.settingsError, maps.Clone(a.artifacts), flows, catalog.Languages(), glossary.MaxEntries, templates, reading, bounds{config.MinCutLevelDB, config.MaxCutLevelDB},
+	}{a.chatbox.Enabled(), a.launch, a.info, a.update, cloneSettings(a.settings), settingsETag(a.settings), a.settingsError, maps.Clone(a.artifacts), flows, catalog.Languages(), glossary.MaxEntries, templates, reading, bounds{config.MinCutLevelDB, config.MaxCutLevelDB},
 		instanceState{State: a.instance.State, Others: slices.Clone(a.instance.Others)}}
 }
 

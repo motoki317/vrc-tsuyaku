@@ -505,7 +505,7 @@ func TestFlowReleasesModelsAfterStopOrRestart(t *testing.T) {
 			}
 			s := cloneSettings(a.settings)
 			s.Flows.Self.Spoken = "fr"
-			if err := a.saveSettings(s); err != nil {
+			if err := a.saveSettings(s, ""); err != nil {
 				t.Fatal(err)
 			}
 			if got := <-prepared; got != catalog.ParakeetV3 || releases.Load() != 1 {

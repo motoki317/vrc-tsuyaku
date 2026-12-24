@@ -19,7 +19,7 @@ func TestFlowErrorCodeInStateAndEvents(t *testing.T) {
 			s := cloneSettings(a.settings)
 			s.Flows.Self.Microphone = "synthetic-source"
 			s.Chatbox.Address = "127.0.0.1:47123"
-			if err := a.saveSettings(s); err != nil {
+			if err := a.saveSettings(s, ""); err != nil {
 				t.Fatal(err)
 			}
 			installAll(a)
