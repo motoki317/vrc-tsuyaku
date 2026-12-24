@@ -64,6 +64,13 @@ func TestRecordArguments(t *testing.T) {
 	}
 }
 
+func TestRecordHelp(t *testing.T) {
+	var help bytes.Buffer
+	if err := record(t.Context(), []string{"-h"}, io.Discard, &help); err != nil || !strings.Contains(help.String(), "-seconds") {
+		t.Fatalf("help = %q, %v", help.String(), err)
+	}
+}
+
 // TestRecordList enumerates microphones without recording. Set VRC_TSUYAKU_TEST_AUDIO=1 to enable it.
 //
 //	nix develop -c just web

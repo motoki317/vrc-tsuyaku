@@ -23,6 +23,9 @@ func record(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	application := flags.String("app", "", "capture the named application's playback instead of a microphone")
 	list := flags.Bool("list", false, "list microphone IDs and names without recording")
 	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
 		return err
 	}
 	if *application != "" && (*microphone != "" || *list) {
