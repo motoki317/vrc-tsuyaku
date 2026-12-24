@@ -276,7 +276,7 @@ func TestFailedPublicationDoesNotExposePartialJSON(t *testing.T) {
 	t.Cleanup(func() { _ = failed.Close() })
 	// Pause after scan returns and before Join finishes cleanup. A competing scan
 	// can acquire the guard at that point, so the failed claim must already be free.
-	if _, err := failed.scan(&info); err == nil {
+	if _, err := failed.scan(&info, nil); err == nil {
 		t.Fatal("scan accepted a timestamp that JSON cannot encode")
 	}
 	wantOthers(t, owner)
@@ -398,5 +398,39 @@ func TestGuardBlocksScan(t *testing.T) {
 				t.Fatal("scan did not resume after the guard was released")
 			}
 		})
+	}
+}
+
+func TestJoinWaitsForLoneWork(t *testing.T) {
+	dir := t.TempDir()
+	first, _, err := Join(dir, Info{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	joined := make(chan *Membership, 1)
+	if err := first.WhenAlone(func() error {
+		go func() {
+			second, _, err := Join(dir, Info{})
+			if err != nil {
+				t.Error(err)
+			}
+			joined <- second
+		}()
+		select {
+		case <-joined:
+			t.Error("an instance joined during the work")
+			joined <- nil
+		case <-time.After(100 * time.Millisecond):
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if second := <-joined; second != nil {
+		defer second.Close()
+	}
+	if err := first.WhenAlone(func() error { t.Error("ran beside another instance"); return nil }); err != nil {
+		t.Fatal(err)
 	}
 }

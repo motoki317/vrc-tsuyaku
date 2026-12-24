@@ -1,7 +1,7 @@
 // Package instance records live instances in locked files under a data directory.
 // The registry creates instances/guard.lock on its first scan and creates slot files
 // instances/0.lock through instances/7.lock on demand. It keeps both kinds of file after release.
-// [Join] and [Membership.Others] hold the guard lock exclusively while probing or claiming slots.
+// [Join], [Membership.Others] and [Membership.WhenAlone] hold the guard lock exclusively while probing or claiming slots.
 // A slot's JSON identifies a live instance only while its owner holds the slot lock.
 // A free slot can be absent or hold stale or incomplete JSON.
 package instance
@@ -45,7 +45,7 @@ func Join(dir string, info Info) (*Membership, []Info, error) {
 		return nil, nil, err
 	}
 	m := &Membership{dir: dir, slot: -1}
-	others, err := m.scan(&info)
+	others, err := m.scan(&info, nil)
 	if err != nil {
 		return nil, nil, errors.Join(err, m.Close())
 	}
@@ -59,7 +59,18 @@ func (m *Membership) Others() ([]Info, error) {
 	if m.file == nil {
 		return nil, os.ErrClosed
 	}
-	return m.scan(nil)
+	return m.scan(nil, nil)
+}
+
+// WhenAlone calls do if no other instance is live. An instance that joins meanwhile waits until do returns.
+func (m *Membership) WhenAlone(do func() error) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.file == nil {
+		return os.ErrClosed
+	}
+	_, err := m.scan(nil, do)
+	return err
 }
 
 // Close releases the slot. Repeated calls do nothing.
@@ -76,7 +87,7 @@ func (m *Membership) Close() error {
 
 // The guard keeps probes of free slots from looking like lasting owners. It also
 // keeps a new owner's incomplete JSON out of another instance's listing.
-func (m *Membership) scan(claim *Info) (others []Info, err error) {
+func (m *Membership) scan(claim *Info, whenAlone func() error) (others []Info, err error) {
 	guard, err := os.OpenFile(filepath.Join(m.dir, "guard.lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
@@ -134,6 +145,9 @@ func (m *Membership) scan(claim *Info) (others []Info, err error) {
 	}
 	if claim != nil && m.file == nil {
 		return nil, fmt.Errorf("instance registry is full (%d slots)", slotCount)
+	}
+	if len(others) == 0 && whenAlone != nil {
+		return nil, whenAlone()
 	}
 	return others, nil
 }
