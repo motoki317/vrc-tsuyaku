@@ -40,11 +40,19 @@ func Microphones(ctx context.Context) ([]Device, error) {
 		if err := properties.GetValue(&wca.PKEY_Device_FriendlyName, &name); err != nil {
 			return err
 		}
-		// PROPVARIANT.String frees the string allocated by GetValue.
-		devices = append(devices, Device{ID: id, Name: name.String()})
+		devices = append(devices, Device{ID: id, Name: friendlyName(name, id)})
 		return nil
 	})
 	return devices, err
+}
+
+func friendlyName(name wca.PROPVARIANT, id string) string {
+	// GetValue succeeds with VT_EMPTY for a device without a name, and String then reads address zero.
+	if name.VT != ole.VT_LPWSTR {
+		return id
+	}
+	// String also frees the memory that GetValue allocated.
+	return name.String()
 }
 
 func enumerator() (*wca.IMMDeviceEnumerator, error) {
