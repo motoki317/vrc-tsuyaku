@@ -16,9 +16,14 @@ function PlanRow({ app, downloads: d, flow }) {
   const langs = () => app.state.languages,
     pair = () => app.settings().Flows[field];
   const swap = () => swappedLanguages(langs(), flow, pair(), app.state.settingsError);
-  const edit = settledSetting(app, (s, values) => {
-    Object.assign(s.Flows[field], values);
-  });
+  const edit = settledSetting(
+    app,
+    (s, values) => {
+      Object.assign(s.Flows[field], values);
+    },
+    undefined,
+    { describe: e => errorMessage(app.t, e) },
+  );
   let spoken, target;
   const choices = createMemo(() => {
     const name = code => app.languageName(code),
@@ -103,7 +108,7 @@ function PlanRow({ app, downloads: d, flow }) {
         </select>
       </div>
       <p id={errorId} class="error-text" hidden={!edit.error()}>
-        {errorMessage(app.t, edit.error())}
+        {edit.message()}
       </p>
       <Recognizer app={app} flow={flow} recognizer={d.recognizer} />
     </div>

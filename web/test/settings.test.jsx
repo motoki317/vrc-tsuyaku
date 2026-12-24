@@ -158,6 +158,22 @@ test('a failed list refresh retains devices and a successful edit announces Save
   expect(mark.hidden).toBe(true);
 });
 
+test('a refused save is announced again when a retry fails the same way', async () => {
+  const radio = find('[value=large]');
+  request.mockImplementation(() => response({ code: 'disk_write' }, 500));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    radio.checked = true;
+    input(radio, 'input');
+    input(radio, 'focusout');
+    await settle();
+    expect(find('#announce').textContent).toBe('');
+    await vi.advanceTimersByTimeAsync(50);
+    flush();
+    expect(find('#announce').textContent).toBe(app.t('error.code.disk_write'));
+    expect(find('#translator-error').textContent).toBe(app.t('error.code.disk_write'));
+  }
+});
+
 test('both cut level sliders align their manual range with the meter', async () => {
   vi.useRealTimers();
   state.cutLevel = { min: -100, max: -20 };

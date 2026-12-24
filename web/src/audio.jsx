@@ -2,7 +2,7 @@ import { selectValue } from './select.js';
 import { createEffect, createMemo, createSignal, For, onCleanup, onSettled } from 'solid-js';
 import { Icon } from './icon.jsx';
 import { flows, flowKey } from './downloads.js';
-import { errorMessage, flowLabel } from './i18n.js';
+import { flowLabel } from './i18n.js';
 import { Saved, savedMark, settledSetting } from './setting.jsx';
 
 function Microphone({ app }) {
@@ -84,7 +84,7 @@ function Microphone({ app }) {
             {hint()[1]}
           </>
         ) : (
-          errorMessage(app.t, field.error(), 'error.notSaved')
+          field.message()
         )}
       </p>
     </div>
@@ -182,7 +182,7 @@ function Level({ app, flow, levels }) {
         {app.t('note.levelInactive', { flow: label() })}
       </p>
       <p class="error-text" id={'level-error-' + flow} hidden={!field.error()}>
-        {errorMessage(app.t, field.error(), 'error.notSaved')}
+        {field.message()}
       </p>
     </div>
   );

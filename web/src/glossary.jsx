@@ -33,7 +33,7 @@ export function Glossary({ app }) {
       s.Glossary = entries;
     },
     saved,
-    { keepOnError: true, clearOnInput: true },
+    { keepOnError: true, clearOnInput: true, announceErrors: false },
   );
   const codes = createMemo(() =>
     app.state.languages.targets

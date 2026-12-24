@@ -270,6 +270,28 @@ test('leaving a template while the app is unreachable shows that it is not saved
   expect(q('template').value).toBe('offline');
 });
 
+test('leaving a refused address or template announces the shown error', async () => {
+  previews[0].resolve(response(sample()));
+  await settle();
+  const announced = async () => {
+    await vi.advanceTimersByTimeAsync(50);
+    flush();
+    return app.announcement();
+  };
+  input('address', 'invalid');
+  q('address').dispatchEvent(new Event('blur'));
+  await settle();
+  writes[0].resolve(response({ error: 'write refused' }, 400));
+  await settle();
+  expect(await announced()).toBe(app.t('error.address'));
+  input('template', '{{');
+  previews.at(-1).resolve(response({ error: 'bad template' }, 400));
+  await settle();
+  q('template').dispatchEvent(new Event('blur'));
+  await settle();
+  expect(await announced()).toBe(app.t('error.templateInvalid') + ' bad template');
+});
+
 test('an accepted address clears the refusal while the next edit stays unsaved', async () => {
   const enter = async () => {
     q('address').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
