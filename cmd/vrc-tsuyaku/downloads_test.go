@@ -57,7 +57,7 @@ func pendingDownloadApp(t *testing.T, missing ...string) (*app, *atomic.Int32) {
 		t.Fatal(err)
 	}
 	starts := new(atomic.Int32)
-	a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
+	a.prepare = func(ctx context.Context, _ config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 		starts.Add(1)
 		<-ctx.Done()
 		return pipeline.Stages{}, ctx.Err()
@@ -212,15 +212,13 @@ func TestLanguageChangeStartsAfterRecognizerDownload(t *testing.T) {
 				missing, spoken = catalog.Haas, "ja"
 			}
 			a, starts := pendingDownloadApp(t, missing)
-			a.translator = testTranslator(t)
-			a.prepare = func(ctx context.Context, name config.Flow, s config.Settings) (pipeline.Stages, error) {
+			a.models.translator = testTranslator(t)
+			a.prepare = func(ctx context.Context, name config.Flow, needs flowNeeds) (pipeline.Stages, error) {
 				if string(name) != flow {
 					t.Errorf("started unrelated flow %s", name)
 				}
-				if starts.Add(1) == 2 {
-					if got, _ := s.Flows.Languages(config.Flow(flow)); got != spoken {
-						t.Errorf("resumed old recognizer: %s, want %s", got, spoken)
-					}
+				if starts.Add(1) == 2 && needs.recognizer != missing {
+					t.Errorf("resumed old recognizer: %s, want %s", needs.recognizer, missing)
 				}
 				return pipeline.Stages{
 					Source:      recordingSource(func(ctx context.Context, _ func([]float32) error) error { <-ctx.Done(); return ctx.Err() }),

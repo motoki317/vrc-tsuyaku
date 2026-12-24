@@ -22,7 +22,7 @@ func TestDraftsKeepSpokenLanguage(t *testing.T) {
 		t.Run(r.draft+"/"+r.final, func(t *testing.T) {
 			a := testApp(t)
 			installAll(a)
-			a.translator = testTranslator(t)
+			a.models.translator = testTranslator(t)
 			a.settings.Flows.World = config.WorldFlow{Spoken: r.draft, Target: "ko", Streaming: true}
 			const prefix = 63 * vad.WindowSamples
 			finish := make(chan struct{})
@@ -35,7 +35,7 @@ func TestDraftsKeepSpokenLanguage(t *testing.T) {
 					return "translated " + phrase, nil
 				}
 			}
-			a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {
+			a.prepare = func(context.Context, config.Flow, flowNeeds) (pipeline.Stages, error) {
 				return pipeline.Stages{
 					Source: recordingSource(func(ctx context.Context, consume func([]float32) error) error {
 						if err := consume(make([]float32, prefix)); err != nil {
@@ -111,14 +111,14 @@ func TestLanguageAndReadingTimeChangesReachRunningPipeline(t *testing.T) {
 			installAll(a)
 			a.settings.Flows.Self.Microphone = "synthetic"
 			a.settings.Chatbox.Address = "127.0.0.1:47123"
-			a.translator = testTranslator(t)
+			a.models.translator = testTranslator(t)
 			input := make(chan struct{})
 			type translationRequest struct {
 				source, target, phrase string
 				reading                chatbox.ReadingTime
 			}
 			requests := make(chan translationRequest, 1)
-			a.prepare = func(context.Context, config.Flow, config.Settings) (pipeline.Stages, error) {
+			a.prepare = func(context.Context, config.Flow, flowNeeds) (pipeline.Stages, error) {
 				return pipeline.Stages{
 					Source: recordingSource(func(ctx context.Context, consume func([]float32) error) error {
 						for {
@@ -225,14 +225,12 @@ func TestSpokenChangeStopsBeforePublishingAndNeedsDownload(t *testing.T) {
 			a.settings.Chatbox.Address = "127.0.0.1:47123"
 			installAll(a, tc.missing)
 			ready := make(chan struct{})
-			a.prepare = func(ctx context.Context, name config.Flow, s config.Settings) (pipeline.Stages, error) {
+			a.prepare = func(ctx context.Context, name config.Flow, needs flowNeeds) (pipeline.Stages, error) {
 				close(ready)
 				<-ctx.Done()
 				a.mu.Lock()
 				defer a.mu.Unlock()
-				current, _ := a.settings.Flows.Languages(config.Flow(tc.flow))
-				before, _ := s.Flows.Languages(config.Flow(tc.flow))
-				if current != before {
+				if needsOf(name, a.settings) != needs {
 					t.Error("published new language before old recognizer stopped")
 				}
 				return pipeline.Stages{}, ctx.Err()

@@ -100,7 +100,7 @@ func TestInstanceGateAndAutomaticStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	var prepared, downloaded atomic.Int32
-	a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
+	a.prepare = func(ctx context.Context, _ config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 		prepared.Add(1)
 		<-ctx.Done()
 		return pipeline.Stages{}, ctx.Err()
@@ -140,7 +140,7 @@ func TestInstanceGateAndAutomaticStart(t *testing.T) {
 	a.operations.Lock()
 	a.startWaitingFlows()
 	a.operations.Unlock()
-	if prepared.Load() != 0 || downloaded.Load() != 0 || a.engine != nil || a.translator != nil {
+	if prepared.Load() != 0 || downloaded.Load() != 0 || a.models.engine != nil || a.models.translator != nil {
 		t.Fatal("waiting instance prepared a model or started a download")
 	}
 	a.mu.Lock()
@@ -172,7 +172,7 @@ func TestInstanceStartBeside(t *testing.T) {
 	a.settings.Flows.Self.Enabled = true
 	installAll(a)
 	var starts atomic.Int32
-	a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
+	a.prepare = func(ctx context.Context, _ config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 		starts.Add(1)
 		<-ctx.Done()
 		return pipeline.Stages{}, ctx.Err()

@@ -88,17 +88,9 @@ func (a *app) deleteDownload(id string) error {
 	if runtime.GOOS == "windows" && id == catalog.ONNXRuntime && asr.RuntimeResident() {
 		return errors.New("restart the app before deleting ONNX Runtime")
 	}
-	// Idle sessions and the server can retain file handles after a flow stops.
 	if !active {
-		if a.engine != nil {
-			a.engine.Close()
-			a.engine = nil
-		}
-		if a.translator != nil {
-			if err := a.translator.Close(); err != nil {
-				return err
-			}
-			a.translator = nil
+		if err := a.models.unload(); err != nil {
+			return err
 		}
 	}
 	err := a.downloads.Remove(id, runtime.GOOS)

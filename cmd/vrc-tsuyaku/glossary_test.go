@@ -16,7 +16,7 @@ import (
 func TestGlossaryChangesReachBothRunningFlows(t *testing.T) {
 	a := testApp(t)
 	installAll(a)
-	a.translator = testTranslator(t)
+	a.models.translator = testTranslator(t)
 	a.settings.Flows.Self.Microphone = "synthetic"
 	a.settings.Flows.World.Target = "ja-easy"
 	inputs := map[string]chan struct{}{"self": make(chan struct{}), "world": make(chan struct{})}
@@ -25,7 +25,7 @@ func TestGlossaryChangesReachBothRunningFlows(t *testing.T) {
 		settings   pipeline.PhraseSettings
 	}
 	recognitions, translations := make(chan call, 1), make(chan call, 1)
-	a.prepare = func(_ context.Context, name config.Flow, _ config.Settings) (pipeline.Stages, error) {
+	a.prepare = func(_ context.Context, name config.Flow, _ flowNeeds) (pipeline.Stages, error) {
 		return pipeline.Stages{
 			Source: recordingSource(func(ctx context.Context, consume func([]float32) error) error {
 				for {
