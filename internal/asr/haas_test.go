@@ -127,10 +127,9 @@ func TestHaasLifecycle(t *testing.T) {
 	if _, err := NewEngine(catalog.HaasBundle(bundle).Vocabulary); err == nil || !strings.Contains(err.Error(), "restart") {
 		t.Fatalf("different library after close: %v", err)
 	}
-	// A new engine must recover after the previous environment closes.
 	next, err := NewEngine(lib)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reopen after close: %v", err)
 	}
 	next.Close()
 }

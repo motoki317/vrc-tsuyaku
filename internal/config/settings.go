@@ -144,14 +144,12 @@ func Defaults() Settings {
 	}
 }
 
-// Manual cut levels are in dBFS.
-// Omitted cut levels use zero to retain automatic gain.
+// A cut level of zero keeps automatic gain, so it is valid outside this range.
 const (
 	MinCutLevelDB = -80
 	MaxCutLevelDB = -10
 )
 
-// Validate rejects unsupported languages, invalid destinations and invalid acceptance timestamps.
 func (s Settings) Validate() error {
 	if _, ok := catalog.LookupTranslator(s.Translator); !ok {
 		return fmt.Errorf("translator: unsupported translator %q", s.Translator)

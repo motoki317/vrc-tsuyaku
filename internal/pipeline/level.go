@@ -1,6 +1,11 @@
 package pipeline
 
-import "math"
+import (
+	"math"
+
+	"github.com/motoki317/vrc-tsuyaku/internal/audio"
+	"github.com/motoki317/vrc-tsuyaku/internal/vad"
+)
 
 const (
 	// The automatic gain targets this level for a phrase's speech windows.
@@ -15,24 +20,20 @@ const (
 	// A phrase with fewer speech windows gives too little evidence of a speech level.
 	// Eight windows cover the segmenter's 250 ms minimum phrase.
 	minimumSpeechWindows = 8
-	// A search applies the maximum gain until a learning phrase sets the learned gain.
-	// After this many windows outside a phrase (10 s), a search starts.
 	// Ten seconds exceeds the pauses inside a conversation.
-	searchIdleWindows = 312
-	// A hint is a window outside a phrase at searchHintProbability or more.
-	// Typing and white noise give runs of at most three hints.
-	// Speech at -50 to -55 dBFS gives sustained runs, so eight hints distinguish it.
+	searchIdleWindows = 10 * audio.SampleRate / vad.WindowSamples
+	// Typing and white noise give runs of at most three hint windows.
+	// Speech at -50 to -55 dBFS gives sustained runs, so eight distinguish it.
 	searchHintWindows     = 8
 	searchHintProbability = 0.1
-	// A window counts as above the cut level for this many windows after the last
-	// window at or above it. This keeps word endings inside a phrase.
+	// The hold keeps word endings inside a phrase.
 	gateHoldWindows = 16
 	// The recognizer gets phrases near the level of ordinary recordings.
 	// Quieter phrases produced more recognition errors in testing.
 	phraseTargetDB = -25
 	// Very quiet phrases need more gain than vadMaxGainDB.
 	phraseMaxGainDB = 40
-	// JSON cannot carry -Inf. The meter shows digital silence at -240 dBFS.
+	// JSON cannot carry -Inf.
 	levelFloorPower = 1e-24
 )
 

@@ -29,8 +29,7 @@ const (
 	// KindRecognized carries the recognized phrase after the glossary rewrites it.
 	KindRecognized Kind = "recognized"
 	// KindSkipped carries empty text for a phrase the waiting queue dropped.
-	KindSkipped Kind = "skipped"
-	// KindTranslated carries the translation of the recognized phrase.
+	KindSkipped    Kind = "skipped"
 	KindTranslated Kind = "translated"
 	// KindPage carries one chatbox page written to VRChat, including earlier phrases if they joined.
 	KindPage Kind = "page"
@@ -38,8 +37,7 @@ const (
 	KindMerged Kind = "merged"
 	KindSent   Kind = "sent"
 	KindUnsent Kind = "unsent"
-	// KindError carries the diagnostic text.
-	KindError Kind = "error"
+	KindError  Kind = "error"
 )
 
 type speechText string
@@ -97,7 +95,6 @@ type Translator func(context.Context, string, PhraseSettings) (string, error)
 // Run waits for nothing and emits no page or sent events, but still joins
 // phrases into messages and emits merged.
 // Emit must be safe for concurrent calls and must not block the pipeline.
-// The capture callback emits speech events.
 // CutLevel reads the cut level in dBFS once per window. 0 selects the automatic gain.
 // Meter must not block. Run calls it from one goroutine in capture order.
 // It receives each window's level before the gain. Digital silence is -240 dBFS.
@@ -123,8 +120,8 @@ type Stages struct {
 	Emit             func(Event)
 }
 
-// Run recognizes waiting phrases in order. Up to 64 translated phrases can wait
-// for Send so token waits do not delay recognition or translation.
+// Run recognizes waiting phrases in order. Translated phrases wait in a buffer so that
+// token waits do not delay recognition or translation.
 // A full send buffer stalls translation and recognition. Capture keeps running
 // and drops the oldest waiting phrase when the waiting queue fills.
 // The recognition stage emits skipped events in phrase order before recognizing
@@ -132,7 +129,7 @@ type Stages struct {
 // With Send, a template error skips that phrase's send and emits an error event.
 // Without Send, a template error emits no event, and no later phrase joins a message from before that phrase.
 // Reading time and the message that a phrase can join last for this Run only.
-// For other errors, Run cancels every stage and waits for all stages to end.
+// Run ignores draft errors. For other errors, it cancels every stage and waits for all stages to end.
 // Cancellation discards capture's queued audio, the partial VAD window and the
 // segmenter's pending phrase, along with phrases waiting for recognition or Send
 // and any skipped events the recognition stage has yet to reach.
@@ -233,7 +230,6 @@ func (q *phraseQueue) wake() {
 
 func (q *phraseQueue) take(ctx context.Context) (captured, int, context.Context) {
 	for {
-		// Taking a phrase also claims the skips that precede it.
 		q.mu.Lock()
 		if len(q.waiting) > 0 {
 			phrase := q.waiting[0]
@@ -359,9 +355,6 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue) error {
 	return nil
 }
 
-// recognize reads audio phrases and snapshots settings for each phrase.
-// For transcripts with a letter or digit, it emits a recognized event and sends the rewritten transcript with its settings.
-// It closes texts when input ends or the stage returns an error.
 func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<- result, drafts chan revision) error {
 	defer close(texts)
 	followsSkip := false
@@ -423,8 +416,6 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 	}
 }
 
-// translate reads recognized phrases and emits a translated event before it queues each result.
-// It closes translations when input ends or the stage returns an error.
 func translate(ctx context.Context, s Stages, texts <-chan result, translations chan<- result) error {
 	defer close(translations)
 	for r := range texts {
@@ -444,9 +435,6 @@ func translate(ctx context.Context, s Stages, texts <-chan result, translations 
 	return nil
 }
 
-// show reads translated phrases and emits merged events when phrases join a message.
-// With Send, it writes chatbox text and emits page, sent, unsent and error events.
-// It ends when input closes, cancellation takes effect or a display error other than a template error occurs.
 func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-chan result) error {
 	display := display{send: s.Send, emit: s.Emit}
 	var session uint64

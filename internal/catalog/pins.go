@@ -13,6 +13,7 @@ package catalog
 // Record the size and SHA-256 of onnx_asr/preprocessors/data/nemo128.onnx extracted from that wheel.
 // For Silero, fetch the graph at the selected tag's commit and compute its size and SHA-256 from those bytes.
 const (
+	plamoRevision  = "784723518cc5a92bdca184a79b4b9934c9543b2d"
 	haasBase       = "https://huggingface.co/third-intelligence/Haas-ja-v1.5-ONNX/resolve/c456bae7792f550169e40c6141ce311f112795c7/Haas-ja-v1.5-int8/"
 	parakeetBase   = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/adf8a747f5575a5305f17542fba5c695b2adea18/"
 	parakeetV3Base = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/96a516af41686ac16739edcdf3f3292d8cab5789/"

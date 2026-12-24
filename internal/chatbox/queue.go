@@ -65,7 +65,7 @@ func NewQueue(conn io.WriteCloser) *Queue {
 
 // Concurrent calls cannot overlap writes.
 // Cancellation stops a pending page, including while waiting behind another Send.
-// Cancellation cannot interrupt an active UDP write, but Close can. Send leaves retries to the caller.
+// Cancellation cannot interrupt an active UDP write, but Close can.
 // A successful UDP write confirms only that the OS took the packet.
 func (q *Queue) Send(ctx context.Context, page string) error {
 	_, err := q.send(ctx, &page, false)

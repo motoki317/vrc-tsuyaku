@@ -29,13 +29,11 @@ const (
 	backupPrefix = ".previous-"
 )
 
-// Phase is the stage reported in a download progress snapshot.
 type Phase string
 
 const (
-	// PhaseDownload reports a source download and its byte counts.
 	PhaseDownload Phase = "download"
-	// PhaseVerify reports verification and extraction of the source's installed files without advancing byte counts.
+	// PhaseVerify does not advance the byte counts.
 	PhaseVerify Phase = "verify"
 )
 

@@ -229,10 +229,8 @@ func (a *app) stop(name config.Flow) {
 type flowAction string
 
 const (
-	// flowStart enables a flow and requests a run.
 	flowStart flowAction = "start"
-	// flowStop disables a flow and stops its run.
-	flowStop flowAction = "stop"
+	flowStop  flowAction = "stop"
 )
 
 func (a *app) changeFlow(name config.Flow, action flowAction) error {

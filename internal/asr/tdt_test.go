@@ -26,7 +26,7 @@ func (d *scriptedDecoder) Scores(frame int) ([]float32, error) {
 	if frame != s.frame {
 		d.t.Fatalf("frame = %d, want %d", frame, s.frame)
 	}
-	logits := make([]float32, 8) // Three tokens including blank, five durations.
+	logits := make([]float32, 3+tdtDurations)
 	logits[s.token], logits[3+s.duration] = float32(frame+1), 1
 	return logits, nil
 }

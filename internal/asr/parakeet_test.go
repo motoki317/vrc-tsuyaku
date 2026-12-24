@@ -203,16 +203,7 @@ func TestParakeetConfidenceCut(t *testing.T) {
 	}
 }
 
-// TestParakeetLifecycle checks session sharing, concurrent inference and engine closure with a v2 int8 clip.
-//
-//   - VRC_TSUYAKU_TEST_ORT_LIB names the pinned ONNX Runtime CPU shared library.
-//   - VRC_TSUYAKU_TEST_PARAKEET_BUNDLE names the pinned Parakeet v2 int8 bundle from internal/catalog.
-//   - VRC_TSUYAKU_TEST_PARAKEET_WAV_DIR contains the test WAV clips.
-//   - VRC_TSUYAKU_TEST_PARAKEET_REF names the onnx-asr JSONL reference.
-//
-// See [TestParakeetCPUParity] for clip and reference formats and reference generation.
-//
-//	nix develop -c go test ./internal/asr -run '^TestParakeetLifecycle$' -v -count=1 -timeout=20m
+// See [TestParakeetCPUParity] for the inputs and the command.
 func TestParakeetLifecycle(t *testing.T) {
 	lib := requireEnv(t, "VRC_TSUYAKU_TEST_ORT_LIB")
 	bundle := requireEnv(t, "VRC_TSUYAKU_TEST_PARAKEET_BUNDLE")

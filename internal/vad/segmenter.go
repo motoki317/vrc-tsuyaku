@@ -1,6 +1,5 @@
 // Uses probability hysteresis and silence confirmation from silero-vad v6.2.3
 // (MIT), src/silero_vad/utils_vad.py, with its default thresholds of 0.5 and 0.35.
-// The app sets 300 ms pre-roll, 500 ms end silence, a 250 ms minimum and a 15 s cut.
 // https://github.com/snakers4/silero-vad/tree/5cd7945676eb32225748052e2e6a0580e4686a08
 // No upstream source code is copied. See ../../THIRD_PARTY_NOTICES.md.
 

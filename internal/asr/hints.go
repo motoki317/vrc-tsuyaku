@@ -78,8 +78,8 @@ type compiledHints struct {
 	nodes  []hintNode
 }
 
-// compile runs once per Transcribe call. It includes only token sequences that
-// can spell a whole hint word, so an unspellable word cannot change the output.
+// compile includes only token sequences that can spell a whole hint word, so an
+// unspellable word cannot change the output.
 func (v *hintVocabulary) compile(words []string) *compiledHints {
 	h := &compiledHints{}
 	for _, word := range words {

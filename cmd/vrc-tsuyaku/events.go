@@ -19,8 +19,7 @@ const (
 	kindChatbox  pipeline.Kind = "chatbox"
 	// kindDownload tells the page to read the state of the downloads again.
 	kindDownload pipeline.Kind = "download"
-	// kindUpdate carries the result of the update check.
-	kindUpdate pipeline.Kind = "update"
+	kindUpdate   pipeline.Kind = "update"
 	// kindExit omits text and ends the stream when the app begins shutdown.
 	kindExit pipeline.Kind = "exit"
 )

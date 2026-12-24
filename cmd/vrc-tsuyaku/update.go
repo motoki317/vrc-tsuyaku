@@ -14,7 +14,6 @@ import (
 // latestReleaseURL keeps forks on the upstream update feed.
 var latestReleaseURL = "https://api.github.com/repos/" + strings.TrimPrefix(repository, "https://github.com/") + "/releases/latest"
 
-// updateCheckTimeout bounds how long GitHub can leave the update state unresolved.
 const updateCheckTimeout = 10 * time.Second
 
 type updateStatus string

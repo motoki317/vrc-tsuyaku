@@ -41,8 +41,8 @@ func launch(path string, args []string) (_ *child, err error) {
 	// Assign the child to its job at creation to avoid orphaning it if the app
 	// crashes before assignment. Windows 10 and later support this attribute.
 	// https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute
-	const jobList = 0x0002000d // PROC_THREAD_ATTRIBUTE_JOB_LIST
-	if err := attrs.Update(jobList, unsafe.Pointer(&job), unsafe.Sizeof(job)); err != nil {
+	const procThreadAttributeJobList = 0x0002000d
+	if err := attrs.Update(procThreadAttributeJobList, unsafe.Pointer(&job), unsafe.Sizeof(job)); err != nil {
 		return nil, err
 	}
 	input, err := os.Open(os.DevNull)

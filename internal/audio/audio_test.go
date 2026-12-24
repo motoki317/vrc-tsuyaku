@@ -77,11 +77,7 @@ func TestMicrophone(t *testing.T) {
 	})
 }
 
-// TestMicrophoneConsumerStall checks capture during consumer stalls.
-// Use the [TestMicrophone] setup with the command below. VRC_TSUYAKU_TEST_MICROPHONE names its null-sink test source.
-// Only a person runs this on Windows because Windows lacks a built-in null capture device.
-//
-//	nix develop -c env VRC_TSUYAKU_TEST_MICROPHONE=vrc_test_mic go test -v -timeout=10m ./internal/audio -run '^TestMicrophoneConsumerStall$'
+// See [TestMicrophone] for the setup and the command.
 func TestMicrophoneConsumerStall(t *testing.T) {
 	source := testMicrophone(t)
 	for _, stall := range []time.Duration{750 * time.Millisecond, 1250 * time.Millisecond} {
@@ -125,11 +121,7 @@ func TestMicrophoneConsumerStall(t *testing.T) {
 	}
 }
 
-// TestMicrophoneContinuous checks sustained capture from the test source.
-// Use the [TestMicrophone] setup with the command below. VRC_TSUYAKU_TEST_MICROPHONE names its null-sink test source.
-// Only a person runs this on Windows because Windows lacks a built-in null capture device.
-//
-//	nix develop -c env VRC_TSUYAKU_TEST_MICROPHONE=vrc_test_mic go test -v -timeout=10m ./internal/audio -run '^TestMicrophoneContinuous$'
+// See [TestMicrophone] for the setup and the command.
 func TestMicrophoneContinuous(t *testing.T) {
 	source := testMicrophone(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)

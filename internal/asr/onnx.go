@@ -27,7 +27,7 @@ func snapshotFloats(values map[string]*ort.Value, names ...string) (map[string]f
 		if err != nil {
 			return nil, err
 		}
-		// Own the shape and data because the decoder's Accept method closes the source tensors.
+		// Copy the tensors because decoding closes them before a restore.
 		state[name] = floatTensorSnapshot{slices.Clone(shape), slices.Clone(data)}
 	}
 	return state, nil

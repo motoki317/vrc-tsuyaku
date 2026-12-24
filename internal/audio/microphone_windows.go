@@ -159,7 +159,7 @@ func (m microphone) captureWASAPI(ctx context.Context, enqueue func([]float32) e
 }
 
 func readWASAPI(ctx context.Context, client *wca.IAudioClient, extraFlags uint32, check func() error, enqueue func([]float32) error) error {
-	const waveFormatIEEEFloat = 3 // WAVE_FORMAT_IEEE_FLOAT
+	const waveFormatIEEEFloat = 3
 	format := wca.WAVEFORMATEX{
 		WFormatTag: waveFormatIEEEFloat, NChannels: 1, NSamplesPerSec: SampleRate,
 		NAvgBytesPerSec: SampleRate * 4, NBlockAlign: 4, WBitsPerSample: 32,
