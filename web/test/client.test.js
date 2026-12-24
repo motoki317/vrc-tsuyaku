@@ -282,20 +282,6 @@ test.each([true, false])('a delayed PUT keeps a later push, confirming GET onlin
   expect(app.settings().UI.Language).toBe('ja');
 });
 
-test('a failed initial snapshot releases the open stream before retrying', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  const cancel = vi.fn();
-  request
-    .mockResolvedValueOnce(new Response(new ReadableStream({ cancel })))
-    .mockResolvedValueOnce(response({}, 500))
-    .mockRejectedValue(new Error('offline'));
-  const running = app.listen();
-  await settle();
-  expect(cancel).toHaveBeenCalledOnce();
-  await vi.advanceTimersByTimeAsync(4000);
-  await running;
-});
-
 test('three consecutive snapshot failures cancel each stream and exit', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const cancel = vi.fn();

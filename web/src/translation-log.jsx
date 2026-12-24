@@ -175,9 +175,7 @@ export function TranslationLog({ app }) {
   });
   const avatar = name => (
     <span class="avatar">
-      <svg class="icon">
-        <use href={'#i-' + name} />
-      </svg>
+      <Icon name={name} />
     </span>
   );
   return (

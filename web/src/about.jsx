@@ -19,9 +19,7 @@ export function About({ app, downloads }) {
   const line = () => updates[update().state];
   return (
     <>
-      <h2 class="sub-title about-title" tabindex="-1">
-        {app.t('label.product')}
-      </h2>
+      <h2 class="sub-title about-title">{app.t('label.product')}</h2>
       <p class="about-description">{app.t('value.description')}</p>
       <p id="app-version" class="about-version">
         <span>{build().version || app.t('value.developmentBuild')}</span>

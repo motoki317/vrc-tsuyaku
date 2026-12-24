@@ -231,7 +231,7 @@ export function Glossary({ app }) {
   }
   return (
     <>
-      <h2 id="glossary-label" class="sub-title" tabindex="-1">
+      <h2 id="glossary-label" class="sub-title">
         {app.t('label.glossary')}
       </h2>
       <p id="glossary-description" class="hint glossary-description">

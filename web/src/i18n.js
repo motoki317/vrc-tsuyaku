@@ -9,7 +9,7 @@ export const browserLanguage = () =>
     .find(code => code in catalogs) || 'en';
 
 export function translate(language, key, vars = {}) {
-  return (catalogs[language][key] ?? en[key] ?? key).replace(/\{(\w+)\}/g, (match, name) => vars[name] ?? match);
+  return (catalogs[language][key] ?? key).replace(/\{(\w+)\}/g, (match, name) => vars[name] ?? match);
 }
 
 export function eventError(t, code, text) {
