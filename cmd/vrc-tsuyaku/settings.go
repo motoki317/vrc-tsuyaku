@@ -25,7 +25,7 @@ const (
 	settingsSaved settingsText = "saved"
 	// settingsReloaded means the app loaded an external edit.
 	settingsReloaded settingsText = "reloaded"
-	// settingsChanged means the app stopped a flow without saving because settingsError is set.
+	// settingsChanged means the app stopped a flow without saving.
 	settingsChanged settingsText = "changed"
 )
 

@@ -7,12 +7,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/config"
+	"github.com/motoki317/vrc-tsuyaku/internal/errcode"
 	"github.com/motoki317/vrc-tsuyaku/internal/glossary"
 	"github.com/motoki317/vrc-tsuyaku/internal/pipeline"
 )
@@ -453,6 +455,34 @@ func TestStopWithInvalidExternalSettings(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestStopWhenSettingsCannotBeSaved(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs directory permissions")
+	}
+	a := testApp(t)
+	installAll(a)
+	started := make(chan struct{})
+	a.prepare = func(ctx context.Context, _ config.Flow, _ config.Settings) (pipeline.Stages, error) {
+		close(started)
+		<-ctx.Done()
+		return pipeline.Stages{}, ctx.Err()
+	}
+	if err := a.changeFlow(config.Self, flowStart); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	if err := os.Chmod(a.dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(a.dir, 0o755) })
+	if err := a.changeFlow(config.Self, flowStop); errcode.Of(err) != errcode.DiskWrite {
+		t.Errorf("stop hid the failed save: %v", err)
+	}
+	if status := a.flows[config.Self].status; status.State != flowStopped || a.settings.Flows.Self.Enabled {
+		t.Fatalf("flow is %s and enabled %t after stop", status.State, a.settings.Flows.Self.Enabled)
 	}
 }
 
