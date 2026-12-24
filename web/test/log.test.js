@@ -220,6 +220,23 @@ test('only live pills, translations and skips announce, and running resolves err
   expect(app.announcement()).toBe("Others' voices: Skipped");
 });
 
+test.each(['self', 'world'])('a selection in the original of %s survives the translation', flow => {
+  const unmount = renderLog();
+  try {
+    emit('recognized', 1, { flow, text: 'original', sourceLang: 'en', targetLang: 'ja' });
+    flush();
+    const original = document.querySelector('#log-list [lang=en]');
+    getSelection().selectAllChildren(original);
+    emit('translated', 1, { flow, original: 'original', text: '訳文', sourceLang: 'en', targetLang: 'ja' });
+    flush();
+    expect(document.querySelector('#log-list [lang=ja]').textContent).toBe('訳文');
+    expect(original.isConnected).toBe(true);
+    expect(getSelection().toString()).toBe('original');
+  } finally {
+    unmount();
+  }
+});
+
 test('stopping one flow closes only its pending phrases', () => {
   emit('recognized', 1);
   emit('recognized', 2, { flow: 'world' });
