@@ -60,7 +60,6 @@ func TestDownloadStall(t *testing.T) {
 				if errcode.Of(err) != errcode.DownloadHTTP || !strings.Contains(err.Error(), "sent no data for 1m0s") {
 					t.Fatalf("stalled download: %v (%s)", err, errcode.Of(err))
 				}
-				assertClean(t, m)
 			})
 		})
 	}

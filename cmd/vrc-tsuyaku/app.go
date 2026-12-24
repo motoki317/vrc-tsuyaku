@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"errors"
 	"runtime"
 	"runtime/debug"
 	"sync"
@@ -161,5 +162,5 @@ func (a *app) close() error {
 	a.downloadsWG.Wait()
 	a.operations.Lock()
 	defer a.operations.Unlock()
-	return a.models.close()
+	return errors.Join(a.downloads.Close(), a.models.close())
 }

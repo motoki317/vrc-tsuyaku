@@ -50,6 +50,16 @@ type Manager struct {
 	dataDir string
 	client  *http.Client
 	turn    chan struct{}
+	// Only the holder of turn may use stages.
+	stages map[string]*stage
+}
+
+// stage is one artifact's download directory. It outlives a network failure, so that a retry goes on from there.
+type stage struct {
+	dir string
+	// sources counts the catalog sources whose files are verified and in place.
+	sources  int
+	verified map[string]verifiedFile
 }
 
 func New(dataDir string) (*Manager, error) {
@@ -62,7 +72,7 @@ func New(dataDir string) (*Manager, error) {
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 30 * time.Second
-	return &Manager{dataDir: dir, turn: make(chan struct{}, 1), client: &http.Client{
+	return &Manager{dataDir: dir, turn: make(chan struct{}, 1), stages: make(map[string]*stage), client: &http.Client{
 		Transport: transport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
@@ -155,6 +165,7 @@ func (m *Manager) RemoveLeftovers(ctx context.Context) error {
 		return err
 	}
 	defer root.Close()
+	clear(m.stages)
 	entries, err := fs.ReadDir(root.FS(), ".")
 	for _, entry := range entries {
 		if name := entry.Name(); strings.HasPrefix(name, stagePrefix) || strings.HasPrefix(name, backupPrefix) {
@@ -164,10 +175,21 @@ func (m *Manager) RemoveLeftovers(ctx context.Context) error {
 	return err
 }
 
+// Close removes the files that failed downloads kept for a retry. Call it after every Download returned.
+func (m *Manager) Close() error {
+	var err error
+	for id, s := range m.stages {
+		err = errors.Join(err, os.RemoveAll(filepath.Join(m.dataDir, "downloads", s.dir)))
+		delete(m.stages, id)
+	}
+	return err
+}
+
 // Download fetches and verifies every source and selected archive member before
-// replacing an installation. Before publication, failure or cancellation removes
-// staging files and preserves an existing installation. Each retry starts from
-// the beginning. A nil result means the artifact is installed.
+// replacing an installation. Before publication, a failure or cancellation preserves
+// an existing installation. After a network failure, the next Download of this Manager
+// goes on from the bytes that arrived, unless Close runs first. Any other failure removes the staging files.
+// A nil result means the artifact is installed.
 // On ErrCleanup, keep the installed state, report the error, and ask the user to
 // remove the leftover directory named in the error.
 // The caller must invoke Download only in response to the user's download action, and only
@@ -218,25 +240,33 @@ func (m *Manager) install(ctx context.Context, a catalog.Artifact, notify func(P
 		return err
 	}
 	defer root.Close()
-	stage := stagePrefix + rand.Text()
-	if err = root.Mkdir(stage, 0o700); err != nil {
-		return err
+	s := m.stages[a.ID]
+	if s == nil {
+		s = &stage{dir: stagePrefix + rand.Text(), verified: make(map[string]verifiedFile)}
+		if err = root.MkdirAll(filepath.Join(s.dir, "files"), 0o755); err != nil {
+			return err
+		}
+		m.stages[a.ID] = s
 	}
 	defer func() {
-		if cleanupErr := root.RemoveAll(stage); cleanupErr != nil {
-			cleanupErr = fmt.Errorf("remove staging directory %s: %w", filepath.Join(root.Name(), stage), cleanupErr)
+		if errcode.Of(err) == errcode.DownloadHTTP && ctx.Err() == nil {
+			return
+		}
+		delete(m.stages, a.ID)
+		if cleanupErr := root.RemoveAll(s.dir); cleanupErr != nil {
+			cleanupErr = fmt.Errorf("remove staging directory %s: %w", filepath.Join(root.Name(), s.dir), cleanupErr)
 			if committed {
 				cleanupErr = errors.Join(ErrCleanup, cleanupErr)
 			}
 			err = errors.Join(err, cleanupErr)
 		}
 	}()
-	work, err := root.OpenRoot(stage)
+	work, err := root.OpenRoot(s.dir)
 	if err != nil {
 		return err
 	}
 	// Windows refuses to rename a directory while these handles remain open.
-	err = m.prepare(ctx, work, a, notify)
+	err = m.prepare(ctx, work, s, a, notify)
 	err = errors.Join(err, work.Close())
 	if err != nil {
 		return err
@@ -244,7 +274,7 @@ func (m *Manager) install(ctx context.Context, a catalog.Artifact, notify func(P
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	if err = publish(root, filepath.Join(stage, "files"), a.ID); err != nil && !errors.Is(err, ErrCleanup) {
+	if err = publish(root, filepath.Join(s.dir, "files"), a.ID); err != nil && !errors.Is(err, ErrCleanup) {
 		return err
 	}
 	committed = true
