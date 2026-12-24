@@ -254,6 +254,22 @@ test('refused address and template retain typed text, retry on blur, and trim ad
   }
 });
 
+test('leaving a template while the app is unreachable shows that it is not saved', async () => {
+  previews[0].resolve(response(sample()));
+  await settle();
+  input('template', 'offline');
+  previews.at(-1).reject(Error('offline'));
+  await settle();
+  q('template').dispatchEvent(new Event('blur'));
+  previews.at(-1).reject(Error('offline'));
+  await settle();
+  writes.at(-1)?.reject(Error('offline'));
+  await settle();
+  expect(q('template-error').hidden).toBe(false);
+  expect(q('template-error').textContent).toBe(app.t('error.request'));
+  expect(q('template').value).toBe('offline');
+});
+
 test('an accepted address clears the refusal while the next edit stays unsaved', async () => {
   const enter = async () => {
     q('address').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
