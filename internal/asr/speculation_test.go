@@ -60,7 +60,7 @@ func TestSpeculativeHints(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := &replayDecoder{score: func(frame int, _ []int) ([]float32, int) { return tc.scores[frame], 1 }}
-			got, _, err := greedyTDT(t.Context(), len(tc.scores), tdtConfig{blank: 5, durations: []int{0, 1, 2, 3, 4}, maxSymbols: 10, hints: v.compile(tc.words)}, d)
+			got, _, err := greedyTDT(t.Context(), len(tc.scores), tdtConfig{blank: 5, maxSymbols: 10, hints: v.compile(tc.words)}, d)
 			if err != nil || !slices.Equal(got, tc.want) || !slices.Equal(got, d.accepted) || d.restores != tc.rollbacks {
 				t.Fatalf("tokens %v state %v err %v rollbacks %d, want %v / %d", got, d.accepted, err, d.restores, tc.want, tc.rollbacks)
 			}
@@ -73,7 +73,7 @@ func TestBlankContinuationDuration(t *testing.T) {
 	for _, duration := range []int{0, 1, 2, 4} {
 		t.Run(fmt.Sprint(duration), func(t *testing.T) {
 			d := &hintDecoder{t: t, steps: [][]float32{{0, 1, -9, -10}, {0, -9, -.5, 1}}, duration: duration, vocabulary: 4}
-			cfg := tdtConfig{blank: 3, durations: []int{0, 1, 2, 3, 4}, maxSymbols: 10, hints: v.compile([]string{"abc"})}
+			cfg := tdtConfig{blank: 3, maxSymbols: 10, hints: v.compile([]string{"abc"})}
 			got, confidence, err := greedyTDT(t.Context(), max(1, 2*duration), cfg, d)
 			if err != nil || !slices.Equal(got, []int{1, 2}) || !slices.Equal(d.accepted, got) || !slices.Equal(d.frames, []int{0, duration}) {
 				t.Fatalf("tokens %v state %v frames %v err %v", got, d.accepted, d.frames, err)
@@ -87,7 +87,7 @@ func TestBlankContinuationDuration(t *testing.T) {
 
 func TestSpeculativeConfidence(t *testing.T) {
 	v := newHintVocabulary(vocabulary{"x", "a", "b", "c", "<blk>"}, false)
-	cfg := tdtConfig{blank: 4, durations: []int{0, 1, 2, 3, 4}, maxSymbols: 10}
+	cfg := tdtConfig{blank: 4, maxSymbols: 10}
 	t.Run("all tokens chosen by hint", func(t *testing.T) {
 		cfg := cfg
 		cfg.hints = v.compile([]string{"abc"})
@@ -128,16 +128,16 @@ func TestRollbackRestoresSymbolLimit(t *testing.T) {
 		return []float32{-10, -10, -10, 1}, 0
 	}}
 	v := newHintVocabulary(vocabulary{"x", "a", "bc", "<blk>"}, false)
-	got, _, err := greedyTDT(t.Context(), 2, tdtConfig{blank: 3, durations: []int{0, 1, 2, 3, 4}, maxSymbols: 2, hints: v.compile([]string{"abc"})}, d)
+	got, _, err := greedyTDT(t.Context(), 2, tdtConfig{blank: 3, maxSymbols: 2, hints: v.compile([]string{"abc"})}, d)
 	if err != nil || !slices.Equal(got, []int{0, 0}) || d.restores != 2 {
 		t.Fatalf("tokens %v, rollbacks %d, err %v", got, d.restores, err)
 	}
 }
 
 func TestRollbackTakesOneUnbiasedToken(t *testing.T) {
-	var steps []decodeStep
+	var steps [][2]int
 	d := &replayDecoder{score: func(frame int, accepted []int) ([]float32, int) {
-		steps = append(steps, decodeStep{frame, len(accepted)})
+		steps = append(steps, [2]int{frame, len(accepted)})
 		if frame > 0 {
 			return []float32{-9, -9, -9, 1}, 0
 		}
@@ -150,8 +150,8 @@ func TestRollbackTakesOneUnbiasedToken(t *testing.T) {
 		return []float32{0, -.5, -9, -10}, 0
 	}}
 	v := newHintVocabulary(vocabulary{"x", "a", "bc", "<blk>"}, false)
-	got, _, err := greedyTDT(t.Context(), 2, tdtConfig{blank: 3, durations: []int{0, 1, 2, 3, 4}, maxSymbols: 3, hints: v.compile([]string{"abc"})}, d)
-	wantSteps := []decodeStep{{0, 0}, {0, 1}, {0, 0}, {0, 1}, {0, 2}, {1, 3}}
+	got, _, err := greedyTDT(t.Context(), 2, tdtConfig{blank: 3, maxSymbols: 3, hints: v.compile([]string{"abc"})}, d)
+	wantSteps := [][2]int{{0, 0}, {0, 1}, {0, 0}, {0, 1}, {0, 2}, {1, 3}}
 	if err != nil || !slices.Equal(got, []int{0, 1, 2}) || d.restores != 1 || !slices.Equal(steps, wantSteps) {
 		t.Fatalf("tokens %v, steps %v, restores %d, err %v", got, steps, d.restores, err)
 	}
@@ -160,7 +160,7 @@ func TestRollbackTakesOneUnbiasedToken(t *testing.T) {
 func TestRollbackCap(t *testing.T) {
 	d := &replayDecoder{score: func(_ int, _ []int) ([]float32, int) { return []float32{0, -.5, -9, -10}, 1 }}
 	v := newHintVocabulary(vocabulary{"x", "a", "bc", "<blk>"}, false)
-	got, _, err := greedyTDT(t.Context(), 100, tdtConfig{blank: 3, durations: []int{0, 1, 2, 3, 4}, maxSymbols: 10, hints: v.compile([]string{"abc"})}, d)
+	got, _, err := greedyTDT(t.Context(), 100, tdtConfig{blank: 3, maxSymbols: 10, hints: v.compile([]string{"abc"})}, d)
 	if err != nil || !slices.Equal(got, make([]int, 100)) || d.restores != maxHintRollbacks {
 		t.Fatalf("tokens %v restores %d err %v", got, d.restores, err)
 	}
@@ -178,7 +178,7 @@ func TestNoCompletedHintPreservesUnbiasedOutput(t *testing.T) {
 				logits := []float32{float32(hash%11) / 10, float32((hash>>8)%11) / 10, float32((hash>>16)%11) / 10, -100, float32((hash>>24)%13) / 10}
 				return logits, int(hash % 3)
 			}
-			cfg := tdtConfig{blank: 4, durations: []int{0, 1, 2, 3, 4}, maxSymbols: 3}
+			cfg := tdtConfig{blank: 4, maxSymbols: 3}
 			want, _, err := greedyTDT(t.Context(), 16, cfg, &replayDecoder{score: score})
 			if err != nil {
 				t.Fatal(err)
@@ -202,7 +202,7 @@ func TestCheckpointErrors(t *testing.T) {
 		} else {
 			d.checkpointErr = failure
 		}
-		_, _, err := greedyTDT(t.Context(), 1, tdtConfig{blank: 3, durations: []int{0, 1, 2, 3, 4}, maxSymbols: 10, hints: v.compile([]string{"abc"})}, d)
+		_, _, err := greedyTDT(t.Context(), 1, tdtConfig{blank: 3, maxSymbols: 10, hints: v.compile([]string{"abc"})}, d)
 		if !errors.Is(err, failure) {
 			t.Fatalf("restore %v: %v", restore, err)
 		}

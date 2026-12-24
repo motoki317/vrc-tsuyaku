@@ -276,7 +276,6 @@ func TestPhraseGain(t *testing.T) {
 	for i := range phrase {
 		nearLevel(t, float64(phrase[i]), 2*float64(original[i]))
 	}
-	amplifyPhrase(nil)
 }
 
 func TestManualGateHistory(t *testing.T) {

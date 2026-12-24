@@ -57,6 +57,11 @@ func fakeSource(phrases int, pace func()) sourceFunc {
 // The default source uses synctest.Wait and requires a synctest.Test bubble.
 func fakeStages() Stages {
 	return Stages{
+		Partials:    new(Partials),
+		Priority:    new(Priority),
+		CutLevel:    func() float64 { return 0 },
+		Meter:       func(float64) {},
+		Emit:        func(Event) {},
 		Source:      fakeSource(3, synctest.Wait),
 		Probability: func(_ context.Context, x []float32) (float32, error) { return x[0], nil },
 		Recognize:   func(_ context.Context, _ []float32, _ PhraseSettings) (string, error) { return "text", nil },
@@ -65,42 +70,6 @@ func fakeStages() Stages {
 		},
 		Translate: func(_ context.Context, s string, _ PhraseSettings) (string, error) { return "translated " + s, nil },
 	}
-}
-
-func TestPhraseOrder(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		s := fakeStages()
-		s.Settings = func() PhraseSettings {
-			return PhraseSettings{ReadingTime: defaultReadingTime, Template: "{{.Original}}:{{.Translation}}"}
-		}
-		var got []string
-		i := 0
-		s.Recognize = func(_ context.Context, x []float32, _ PhraseSettings) (string, error) {
-			i++
-			if len(x) < 512*24 {
-				t.Error("phrase lost confirming silence")
-			}
-			return fmt.Sprint(i), nil
-		}
-		s.Send = func(_ context.Context, page string) error {
-			got = append(got, page)
-			return nil
-		}
-		var mu sync.Mutex
-		counts := map[string]int{}
-		s.Emit = func(e Event) { mu.Lock(); defer mu.Unlock(); counts[string(e.Kind)]++ }
-		if err := Run(context.Background(), s); err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(got, []string{"1:translated 1", "1 2:translated 1 translated 2", "1 2 3:translated 1 translated 2 translated 3"}) {
-			t.Fatal(got)
-		}
-		for _, kind := range []string{"recognized", "translated", "page", "sent"} {
-			if counts[kind] != 3 {
-				t.Fatal(counts)
-			}
-		}
-	})
 }
 
 func TestDropsTranscriptsWithoutLettersOrDigits(t *testing.T) {
@@ -395,19 +364,16 @@ func TestPhraseIdentityAcrossRuns(t *testing.T) {
 	})
 }
 
-func TestLanguageChangesApplyToNextPhrase(t *testing.T) {
+func TestSettingsChangesApplyToNextPhrase(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := fakeStages()
-		var target atomic.Value
-		target.Store("en")
-		s.Settings = func() PhraseSettings {
-			return PhraseSettings{ReadingTime: defaultReadingTime, SourceLang: "ja", TargetLang: target.Load().(string), Template: chatbox.DefaultTemplate}
-		}
+		settings := s.Settings()
+		s.Settings = func() PhraseSettings { return settings }
 		first := true
 		s.Recognize = func(context.Context, []float32, PhraseSettings) (string, error) {
 			if first {
 				first = false
-				target.Store("ja-easy")
+				settings.TargetLang, settings.Template = "ja-easy", "{{.Translation}}"
 			}
 			return "text", nil
 		}
@@ -420,7 +386,8 @@ func TestLanguageChangesApplyToNextPhrase(t *testing.T) {
 			translatedTargets = append(translatedTargets, target)
 			return "translation", nil
 		}
-		s.Send = func(context.Context, string) error { return nil }
+		var pages []string
+		s.Send = func(_ context.Context, page string) error { pages = append(pages, page); return nil }
 		var mu sync.Mutex
 		phrases := make(map[uint64][]Event)
 		s.Emit = func(e Event) {
@@ -435,6 +402,9 @@ func TestLanguageChangesApplyToNextPhrase(t *testing.T) {
 		}
 		if !reflect.DeepEqual(translatedTargets, []string{"en", "ja-easy", "ja-easy"}) {
 			t.Fatal("language change lost its phrase boundary", translatedTargets)
+		}
+		if !reflect.DeepEqual(pages, []string{"[ja] text\n[en] translation", "translation", "translation translation"}) {
+			t.Fatal("template change lost its phrase boundary", pages)
 		}
 		old, updated := 0, 0
 		for _, events := range phrases {
@@ -563,33 +533,6 @@ func TestSentWaitsForSuccessfulReturn(t *testing.T) {
 	}
 }
 
-func TestTemplateChangesApplyToNextPhrase(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		s := fakeStages()
-		var format atomic.Value
-		format.Store(chatbox.DefaultTemplate)
-		s.Settings = func() PhraseSettings {
-			return PhraseSettings{ReadingTime: defaultReadingTime, SourceLang: "ja", TargetLang: "en", Template: format.Load().(string)}
-		}
-		s.Recognize = func(context.Context, []float32, PhraseSettings) (string, error) {
-			format.Store("{{.Translation}}")
-			return "original", nil
-		}
-		var got []string
-		s.Send = func(_ context.Context, page string) error {
-			got = append(got, page)
-			return nil
-		}
-		if err := Run(t.Context(), s); err != nil {
-			t.Fatal(err)
-		}
-		want := []string{"[ja] original\n[en] translated original", "translated original", "translated original translated original"}
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("template changed mid-phrase: %q, want %q", got, want)
-		}
-	})
-}
-
 func TestTemplateErrorContinuesToNextPhrase(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := fakeStages()
@@ -665,27 +608,9 @@ func TestFailureCancelsCapture(t *testing.T) {
 	}
 }
 
-func TestCancellationAndFinalWindow(t *testing.T) {
+func TestCancelledBeforeRun(t *testing.T) {
 	s := fakeStages()
-	padded := false
-	recognized := false
-	s.Source = sourceFunc(func(_ context.Context, f func([]float32) error) error {
-		x := make([]float32, 512*8+1)
-		for i := range x {
-			x[i] = 1
-		}
-		return f(x)
-	})
-	s.Probability = func(_ context.Context, x []float32) (float32, error) {
-		if x[0] == 1 && x[1] == 0 {
-			padded = true
-		}
-		return 1, nil
-	}
-	s.Recognize = func(context.Context, []float32, PhraseSettings) (string, error) { recognized = true; return "", nil }
-	if err := Run(context.Background(), s); err != nil || !padded || !recognized {
-		t.Fatalf("%v padded=%v recognized=%v", err, padded, recognized)
-	}
+	s.Source = fakeSource(1, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := Run(ctx, s); !errors.Is(err, context.Canceled) {

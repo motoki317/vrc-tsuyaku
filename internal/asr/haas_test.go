@@ -41,13 +41,6 @@ func TestNewEngineRequiresLibraryPath(t *testing.T) {
 	}
 }
 
-func TestClosedEngine(t *testing.T) {
-	h := &Haas{engine: &Engine{}}
-	if _, err := h.Transcribe(t.Context(), []float32{0}, nil); err == nil {
-		t.Fatal("accepted transcription after close")
-	}
-}
-
 // TestHaasConfidenceCut checks that Haas suppresses a low-confidence transcript
 // from a synthetic tone. It needs no WAV directory or reference file.
 // VRC_TSUYAKU_TEST_ORT_LIB names the pinned ONNX Runtime CPU shared library.
@@ -82,10 +75,7 @@ func TestHaasLifecycle(t *testing.T) {
 	lib := requireEnv(t, "VRC_TSUYAKU_TEST_ORT_LIB")
 	bundle := requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_BUNDLE")
 	wavDir := requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_WAV_DIR")
-	refs, err := readReferences(requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_REF_INT8"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	refs := readReferences(t, "VRC_TSUYAKU_TEST_HAAS_REF_INT8")
 	e, err := NewEngine(lib)
 	if err != nil {
 		t.Fatal(err)

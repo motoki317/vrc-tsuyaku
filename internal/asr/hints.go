@@ -81,9 +81,6 @@ type compiledHints struct {
 // compile runs once per Transcribe call. It includes only token sequences that
 // can spell a whole hint word, so an unspellable word cannot change the output.
 func (v *hintVocabulary) compile(words []string) *compiledHints {
-	if len(words) == 0 {
-		return nil
-	}
 	h := &compiledHints{}
 	for _, word := range words {
 		word = glossary.Fold(word)

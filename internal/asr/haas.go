@@ -117,7 +117,7 @@ func (h *Haas) tokens(ctx context.Context, audio []float32, words []string) ([]i
 	}
 	defer d.close()
 	return greedyTDT(ctx, len(encoded)/haasWidth, tdtConfig{
-		blank: haasBlank, durations: []int{0, 1, 2, 3, 4}, maxSymbols: tdtMaxSymbolsPerFrame, hints: h.hints.compile(words),
+		blank: haasBlank, maxSymbols: tdtMaxSymbolsPerFrame, hints: h.hints.compile(words),
 	}, d)
 }
 
@@ -252,7 +252,7 @@ func haasScores(out map[string]*ort.Value) ([]float32, error) {
 		return nil, err
 	}
 	// Haas returns the winning duration, not its scores. Preserve the label logits for hints and confidence.
-	var scores [5]float32
+	var scores [tdtDurations]float32
 	if dur[0] < 0 || int(dur[0]) >= len(scores) {
 		return nil, fmt.Errorf("invalid Haas duration %d", dur[0])
 	}

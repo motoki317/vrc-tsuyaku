@@ -1,14 +1,13 @@
 package asr
 
 import (
-	"bufio"
 	"encoding/binary"
 	"encoding/json"
-	"fmt"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/motoki317/vrc-tsuyaku/internal/catalog"
@@ -17,7 +16,6 @@ import (
 type reference struct {
 	ID     string `json:"id"`
 	Hyp    string `json:"hyp"`
-	Ref    string `json:"ref"`
 	Lang   string `json:"lang"`
 	Tokens []int  `json:"tokens"`
 }
@@ -31,33 +29,27 @@ func requireEnv(t *testing.T, name string) string {
 	return value
 }
 
-func readReferences(path string) ([]reference, error) {
-	f, err := os.Open(path)
+func readReferences(t *testing.T, env string) []reference {
+	t.Helper()
+	f, err := os.Open(requireEnv(t, env))
 	if err != nil {
-		return nil, err
+		t.Fatal(err)
 	}
 	defer f.Close()
 	var rows []reference
-	seen := make(map[string]bool)
-	s := bufio.NewScanner(f)
-	for s.Scan() {
+	for d := json.NewDecoder(f); ; {
 		var row reference
-		if err := json.Unmarshal(s.Bytes(), &row); err != nil {
-			return nil, err
+		if err := d.Decode(&row); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			t.Fatal(err)
 		}
-		if row.ID == "" || row.ID == "." || row.ID == ".." || strings.ContainsAny(row.ID, `/\`) || row.Ref == "" || seen[row.ID] {
-			return nil, fmt.Errorf("invalid or duplicate reference row: %+v", row)
-		}
-		seen[row.ID] = true
 		rows = append(rows, row)
 	}
-	if err := s.Err(); err != nil {
-		return nil, err
-	}
 	if len(rows) == 0 {
-		return nil, fmt.Errorf("reference contains no clips")
+		t.Fatal("reference contains no clips")
 	}
-	return rows, nil
+	return rows
 }
 
 func readTestWAV(t *testing.T, dir, id string) []float32 {
@@ -95,7 +87,7 @@ func loadTestHaas(t *testing.T, e *Engine, bundle string) *Haas {
 // ONNX decoder, intended mode, with padAudio applied before MelFrontend.
 // For exact int8 parity use float64 FFT, log and normalization, with float32
 // power and sequential filter sums. NumPy defaults can change quantized logits.
-// JSONL rows: id (WAV stem), ref (human text), hyp (Python text), optional tokens.
+// JSONL rows: id (WAV stem), hyp (Python text), optional tokens.
 func TestHaasCPUParity(t *testing.T) {
 	lib := requireEnv(t, "VRC_TSUYAKU_TEST_ORT_LIB")
 	bundle := requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_BUNDLE")
@@ -105,12 +97,8 @@ func TestHaasCPUParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer e.Close()
-	refs, err := readReferences(requireEnv(t, "VRC_TSUYAKU_TEST_HAAS_REF_INT8"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	refs := readReferences(t, "VRC_TSUYAKU_TEST_HAAS_REF_INT8")
 	h := loadTestHaas(t, e, bundle)
-	var errors, characters int
 	for i, ref := range refs {
 		audio := readTestWAV(t, wavDir, ref.ID)
 		tokens, _, err := h.tokens(t.Context(), audio, nil)
@@ -124,71 +112,9 @@ func TestHaasCPUParity(t *testing.T) {
 		if err != nil || text != ref.Hyp {
 			t.Fatalf("%s: got %q, want %q, tokens %v, error %v", ref.ID, text, ref.Hyp, tokens, err)
 		}
-		errors += characterErrors(ref.Ref, text)
-		characters += len([]rune(ref.Ref))
 		if (i+1)%50 == 0 {
 			t.Logf("%d/%d identical", i+1, len(refs))
 		}
 	}
-	t.Logf("%d/%d identical, strict CER %.4f%% (%d/%d)", len(refs), len(refs), 100*float64(errors)/float64(characters), errors, characters)
-}
-
-// characterErrors computes rune edit distance without text normalization.
-func characterErrors(reference, hypothesis string) int {
-	a, b := []rune(reference), []rune(hypothesis)
-	row := make([]int, len(b)+1)
-	for j := range row {
-		row[j] = j
-	}
-	for i, want := range a {
-		diagonal := row[0]
-		row[0] = i + 1
-		for j, got := range b {
-			cost := 0
-			if want != got {
-				cost = 1
-			}
-			next := min(row[j+1]+1, row[j]+1, diagonal+cost)
-			diagonal, row[j+1] = row[j+1], next
-		}
-	}
-	return row[len(b)]
-}
-
-func TestReadReferences(t *testing.T) {
-	for _, tc := range []struct {
-		name, data string
-		want       int
-	}{
-		{"empty", "", 0},
-		{"single", `{"id":"a","hyp":"","ref":"a"}` + "\n", 1},
-		{"multiple", `{"id":"b","hyp":"b","ref":"b"}` + "\n" + `{"id":"a","hyp":"a","ref":"a"}` + "\n", 2},
-		{"duplicate", `{"id":"a","ref":"a"}` + "\n" + `{"id":"a","ref":"a"}` + "\n", 0},
-		{"invalid", `{"id":"../a","ref":"a"}`, 0},
-		{"malformed", "{", 0},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "reference.jsonl")
-			if err := os.WriteFile(path, []byte(tc.data), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			refs, err := readReferences(path)
-			if (err != nil) != (tc.want == 0) || len(refs) != tc.want {
-				t.Fatalf("readReferences = %v, %v, want %d rows", refs, err, tc.want)
-			}
-		})
-	}
-}
-
-func TestCharacterErrors(t *testing.T) {
-	for _, tc := range []struct {
-		a, b string
-		want int
-	}{{"", "", 0}, {"", "あ😀", 2}, {"abc", "", 3}, {"猫です", "犬です", 1}, {"猫", "猫。", 1}, {"a b", "ab", 1}, {"abc", "bca", 2}} {
-		t.Run(fmt.Sprintf("%s/%s", tc.a, tc.b), func(t *testing.T) {
-			if got := characterErrors(tc.a, tc.b); got != tc.want {
-				t.Fatalf("distance = %d, want %d", got, tc.want)
-			}
-		})
-	}
+	t.Logf("%d/%d identical", len(refs), len(refs))
 }

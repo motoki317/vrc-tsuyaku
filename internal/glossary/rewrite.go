@@ -96,7 +96,7 @@ func allHiragana(text []rune) bool {
 
 func matches(original, text []rune, start int, word []rune) bool {
 	end := start + len(word)
-	if len(word) == 0 || end > len(text) || !slices.Equal(text[start:end], word) {
+	if end > len(text) || !slices.Equal(text[start:end], word) {
 		return false
 	}
 	if start > 0 && spacedLetter(word[0]) && spacedLetter(text[start-1]) {

@@ -217,7 +217,7 @@ func readWASAPI(ctx context.Context, client *wca.IAudioClient, extraFlags uint32
 		// https://learn.microsoft.com/en-us/windows/win32/api/audioclient/ne-audioclient-_audclnt_bufferflags
 		samples := make([]float32, frames)
 		if flags&wca.AUDCLNT_BUFFERFLAGS_SILENT == 0 {
-			if data == nil && frames != 0 {
+			if data == nil {
 				_ = capture.ReleaseBuffer(frames)
 				return errors.New("WASAPI returned a nil audio buffer")
 			}

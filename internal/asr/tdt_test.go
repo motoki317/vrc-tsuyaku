@@ -36,8 +36,12 @@ func (d *scriptedDecoder) Accept(token int) error {
 	return nil
 }
 
+func (*scriptedDecoder) checkpoint() (func() error, error) {
+	return nil, errors.New("checkpoint without hints")
+}
+
 func TestGreedyTDT(t *testing.T) {
-	cfg := tdtConfig{blank: 2, durations: []int{0, 1, 2, 3, 4}, maxSymbols: 10}
+	cfg := tdtConfig{blank: 2, maxSymbols: 10}
 	t.Run("blanks durations and final emission", func(t *testing.T) {
 		d := &scriptedDecoder{t: t, scores: []scriptedScore{{0, 2, 0}, {1, 2, 2}, {3, 0, 0}, {3, 1, 1}, {4, 0, 4}}}
 		tokens, confidence, err := greedyTDT(t.Context(), 5, cfg, d)

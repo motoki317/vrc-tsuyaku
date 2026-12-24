@@ -110,19 +110,14 @@ func (s *Segmenter) Push(audio []float32, probability float32) ([]float32, error
 // meets the minimum duration. It then resets the stream.
 func (s *Segmenter) Flush() []float32 {
 	phrase := s.finish()
-	s.Reset()
-	return phrase
-}
-
-// Reset discards the pending phrase and pre-roll, for example when capture restarts.
-func (s *Segmenter) Reset() {
 	*s = Segmenter{}
+	return phrase
 }
 
 func (s *Segmenter) finish() []float32 {
 	phrase := s.phrase
 	// The end silence can start before a cut and fill the entire continuation.
-	if max(0, len(phrase)-s.preRoll-s.silence) < minimumSamples {
+	if len(phrase)-s.preRoll-s.silence < minimumSamples {
 		phrase = nil
 	}
 	s.phrase = nil

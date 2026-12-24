@@ -16,7 +16,6 @@ func TestJapaneseDraftsLeaveFinalIntact(t *testing.T) {
 		var final []float32
 		for _, enabled := range []bool{false, true} {
 			s := fakeStages()
-			s.Partials = new(Partials)
 			s.Partials.Configure(enabled)
 			s.Probability = func(_ context.Context, x []float32) (float32, error) {
 				if x[0] > 0 {
@@ -115,7 +114,6 @@ func TestDraftCancellation(t *testing.T) {
 		t.Run(reason, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				s := fakeStages()
-				s.Partials = new(Partials)
 				s.Partials.Configure(true)
 				var drafts []string
 				s.Emit = func(e Event) {
@@ -197,7 +195,6 @@ func TestDraftCancellation(t *testing.T) {
 func TestRestartKeepsDraftClockNotText(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := fakeStages()
-		s.Partials = new(Partials)
 		var drafts []string
 		s.Emit = func(e Event) {
 			if e.Kind == KindPartial {
@@ -335,7 +332,6 @@ func TestFinalOnlyFlowPreemptsBothDraftStages(t *testing.T) {
 		priority := new(Priority)
 		s := fakeStages()
 		s.Priority = priority
-		s.Partials = new(Partials)
 		s.Partials.Configure(true)
 		var log eventLog
 		s.Emit = log.emit

@@ -98,9 +98,8 @@ type Translator func(context.Context, string, PhraseSettings) (string, error)
 // phrases into messages and emits merged.
 // Emit must be safe for concurrent calls and must not block the pipeline.
 // The capture callback emits speech events.
-// CutLevel is optional and reads the cut level in dBFS once per window.
-// A nil CutLevel, or a return value of 0, selects the automatic gain.
-// Meter is optional and must not block. Run calls it from one goroutine in capture order.
+// CutLevel reads the cut level in dBFS once per window. 0 selects the automatic gain.
+// Meter must not block. Run calls it from one goroutine in capture order.
 // It receives each window's level before the gain. Digital silence is -240 dBFS.
 // Close is optional. The caller runs it after all stage calls finish.
 // Recognize receives the flow's terms in PhraseSettings.Terms.
@@ -141,17 +140,8 @@ type Stages struct {
 // Run drains waiting phrases and recognizes the final phrase after padding any
 // partial VAD window with zeros.
 func Run(ctx context.Context, s Stages) error {
-	if s.Source == nil || s.Probability == nil || s.Recognize == nil || s.Settings == nil || s.Translate == nil {
-		return errors.New("pipeline requires a source, VAD, recognizer, settings and translator")
-	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	if s.Partials == nil {
-		s.Partials = new(Partials)
-	}
-	if s.Priority == nil {
-		s.Priority = new(Priority)
-	}
 	defer s.Priority.release(s.Partials, true)
 	phrases := &phraseQueue{priority: s.Priority, flow: s.Partials, ready: make(chan struct{}, 1)}
 	if s.Send != nil && s.TryPartial != nil {
@@ -159,11 +149,6 @@ func Run(ctx context.Context, s Stages) error {
 	}
 	texts := make(chan result)
 	translations := make(chan result, 64)
-	emit := func(e Event) {
-		if s.Emit != nil {
-			s.Emit(e)
-		}
-	}
 	var wg sync.WaitGroup
 	start := func(run func() error) {
 		wg.Go(func() {
@@ -174,7 +159,7 @@ func Run(ctx context.Context, s Stages) error {
 	}
 	start(func() error {
 		defer close(phrases.ready)
-		return segment(ctx, s, phrases, emit)
+		return segment(ctx, s, phrases)
 	})
 	var drafts chan revision
 	if s.TranslatePartial != nil {
@@ -189,10 +174,10 @@ func Run(ctx context.Context, s Stages) error {
 		if drafts != nil {
 			defer close(drafts)
 		}
-		return recognize(ctx, s, phrases, texts, drafts, emit)
+		return recognize(ctx, s, phrases, texts, drafts)
 	})
-	start(func() error { return translate(ctx, s, texts, translations, emit) })
-	start(func() error { return show(ctx, s, phrases, translations, emit) })
+	start(func() error { return translate(ctx, s, texts, translations) })
+	start(func() error { return show(ctx, s, phrases, translations) })
 	wg.Wait()
 	return context.Cause(ctx)
 }
@@ -275,7 +260,7 @@ func (q *phraseQueue) take(ctx context.Context) (captured, int, context.Context)
 	}
 }
 
-func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Event)) error {
+func segment(ctx context.Context, s Stages, phrases *phraseQueue) error {
 	var segmenter vad.Segmenter
 	level := leveler{searching: true}
 	var session uint64
@@ -284,9 +269,9 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Even
 			s.Partials.end()
 		} else {
 			session = s.Chatbox.current()
-			s.Partials.begin(ctx, emit, phrases.pages, session)
+			s.Partials.begin(ctx, s.Emit, phrases.pages, session)
 		}
-		emit(Event{Kind: KindSpeech, Text: string(text)})
+		s.Emit(Event{Kind: KindSpeech, Text: string(text)})
 	}
 	defer func() {
 		if segmenter.Active() {
@@ -304,14 +289,8 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Even
 		phrases.push(captured{phrase, session}, !inputEnded)
 	}
 	score := func() error {
-		var cutLevel float64
-		if s.CutLevel != nil {
-			cutLevel = s.CutLevel()
-		}
-		power, db, open := level.process(window[:], scored[:], cutLevel)
-		if s.Meter != nil {
-			s.Meter(db)
-		}
+		power, db, open := level.process(window[:], scored[:], s.CutLevel())
+		s.Meter(db)
 		p, err := s.Probability(ctx, scored[:])
 		if err != nil {
 			return err
@@ -383,7 +362,7 @@ func segment(ctx context.Context, s Stages, phrases *phraseQueue, emit func(Even
 // recognize reads audio phrases and snapshots settings for each phrase.
 // For transcripts with a letter or digit, it emits a recognized event and sends the rewritten transcript with its settings.
 // It closes texts when input ends or the stage returns an error.
-func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<- result, drafts chan revision, emit func(Event)) error {
+func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<- result, drafts chan revision) error {
 	defer close(texts)
 	followsSkip := false
 	for {
@@ -399,11 +378,10 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 			return nil
 		}
 		for range skipped {
-			emit(Event{Kind: KindSkipped, PhraseID: nextPhraseID.Add(1)})
+			s.Emit(Event{Kind: KindSkipped, PhraseID: nextPhraseID.Add(1)})
 		}
 		followsSkip = followsSkip || skipped > 0
 		settings := s.Settings()
-		source, target := settings.SourceLang, settings.TargetLang
 		call := ctx
 		if draft != nil {
 			amplifyPhrase(phrase)
@@ -435,7 +413,7 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 			continue
 		}
 		id := nextPhraseID.Add(1)
-		emit(Event{PhraseID: id, Kind: KindRecognized, Text: text, SourceLang: source, TargetLang: target})
+		s.Emit(Event{PhraseID: id, Kind: KindRecognized, Text: text, SourceLang: settings.SourceLang, TargetLang: settings.TargetLang})
 		select {
 		case texts <- result{session: audio.session, id: id, original: text, settings: settings, followsSkip: followsSkip}:
 			followsSkip = false
@@ -447,7 +425,7 @@ func recognize(ctx context.Context, s Stages, phrases *phraseQueue, texts chan<-
 
 // translate reads recognized phrases and emits a translated event before it queues each result.
 // It closes translations when input ends or the stage returns an error.
-func translate(ctx context.Context, s Stages, texts <-chan result, translations chan<- result, emit func(Event)) error {
+func translate(ctx context.Context, s Stages, texts <-chan result, translations chan<- result) error {
 	defer close(translations)
 	for r := range texts {
 		translated, err := s.Translate(ctx, r.original, r.settings.forTranslation())
@@ -456,7 +434,7 @@ func translate(ctx context.Context, s Stages, texts <-chan result, translations 
 			return err
 		}
 		r.translation = translated
-		emit(Event{PhraseID: r.id, Kind: KindTranslated, Original: r.original, Text: translated, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang})
+		s.Emit(Event{PhraseID: r.id, Kind: KindTranslated, Original: r.original, Text: translated, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang})
 		select {
 		case translations <- r:
 		case <-ctx.Done():
@@ -469,8 +447,8 @@ func translate(ctx context.Context, s Stages, texts <-chan result, translations 
 // show reads translated phrases and emits merged events when phrases join a message.
 // With Send, it writes chatbox text and emits page, sent, unsent and error events.
 // It ends when input closes, cancellation takes effect or a display error other than a template error occurs.
-func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-chan result, emit func(Event)) error {
-	display := display{send: s.Send, emit: emit}
+func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-chan result) error {
+	display := display{send: s.Send, emit: s.Emit}
 	var session uint64
 	reset := func(next uint64) {
 		if next != session {
@@ -549,7 +527,7 @@ func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-ch
 				e.Kind, e.Code, e.Text = KindError, errcode.Of(err), err.Error()
 			}
 			if s.Send != nil {
-				emit(e)
+				s.Emit(e)
 			}
 		}
 		ready = ready[n:]

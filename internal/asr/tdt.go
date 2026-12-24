@@ -1,6 +1,8 @@
 // Reimplements NeMo 2.7.3 greedy Token-and-Duration Transducer (TDT) decoding
 // (Apache-2.0),
 // https://github.com/NVIDIA/NeMo.
+// Hints follow NeMo's GPU-accelerated phrase-boosting tree, as hints.go describes.
+// Rollback of unfinished hints is VRC Tsuyaku's own addition.
 // Judging a phrase by the mean log-probability of its tokens against a
 // threshold follows avg_logprob and logprob_threshold of OpenAI Whisper (MIT),
 // https://github.com/openai/whisper/blob/86098128c0b4f24f0e2aa2994de830614b474227/whisper/transcribe.py.
@@ -13,10 +15,16 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 )
 
 // Match NeMo's TDT cap so zero-duration predictions cannot hold a frame indefinitely.
 const tdtMaxSymbolsPerFrame = 10
+
+// tdtDurations counts the durations that a model scores, from 0 to 4 frames.
+const tdtDurations = 5
+
+const maxHintRollbacks = 8
 
 // Models can emit low-confidence text for noise. Spoken fillers still count as
 // speech, so apply the confidence cutoff without inspecting the transcript.
@@ -50,65 +58,135 @@ func (v vocabulary) decodeConfident(tokens []int, confidence, threshold float64)
 type tdtDecoder interface {
 	Scores(frame int) ([]float32, error)
 	Accept(token int) error
+	// The restore function consumes its checkpoint and can run only once.
+	checkpoint() (restore func() error, err error)
 }
 
 type tdtConfig struct {
 	blank      int
-	durations  []int
 	maxSymbols int
 	hints      *compiledHints
 }
 
+type tdtProgress struct {
+	frame, lastFrame, symbols int
+	tokens                    []int
+	logProbSum                float64
+	scoredTokens              int
+}
+
+type hintCheckpoint struct {
+	tdtProgress
+	live    []hintMatch
+	restore func() error
+}
+
 func greedyTDT(ctx context.Context, frames int, cfg tdtConfig, decoder tdtDecoder) ([]int, float64, error) {
+	var hints *hintState
 	if cfg.hints != nil {
-		return speculativeTDT(ctx, frames, cfg, decoder)
+		hints = newHintState(cfg.hints, cfg.blank)
 	}
-	var tokens []int
-	var logProbSum float64
-	lastFrame, symbols := -1, 0
-	for frame := 0; frame < frames; {
+	p := tdtProgress{lastFrame: -1}
+	var checkpoint *hintCheckpoint
+	unbiasedNext := false
+	rollbacks := 0
+	rollback := func() error {
+		if err := checkpoint.restore(); err != nil {
+			return fmt.Errorf("restore decoder at frame %d: %w", checkpoint.frame, err)
+		}
+		unbiasedNext = true
+		p = checkpoint.tdtProgress
+		hints.live = append(hints.live[:0], checkpoint.live...)
+		checkpoint = nil
+		rollbacks++
+		if rollbacks >= maxHintRollbacks {
+			hints = nil
+		}
+		return nil
+	}
+	for p.frame < frames || checkpoint != nil {
 		if err := ctx.Err(); err != nil {
 			return nil, 0, err
 		}
-		logits, err := decoder.Scores(frame)
-		if err != nil {
-			return nil, 0, fmt.Errorf("score frame %d: %w", frame, err)
+		if p.frame >= frames {
+			if err := rollback(); err != nil {
+				return nil, 0, err
+			}
+			continue
 		}
-		if len(logits) != cfg.blank+1+len(cfg.durations) {
-			return nil, 0, fmt.Errorf("frame %d: unexpected logits length %d", frame, len(logits))
+		logits, err := decoder.Scores(p.frame)
+		if err != nil {
+			return nil, 0, fmt.Errorf("score frame %d: %w", p.frame, err)
+		}
+		if len(logits) != cfg.blank+1+tdtDurations {
+			return nil, 0, fmt.Errorf("frame %d: unexpected logits length %d", p.frame, len(logits))
 		}
 		token, err := argmax(logits[:cfg.blank+1])
 		if err != nil {
-			return nil, 0, fmt.Errorf("frame %d tokens: %w", frame, err)
+			return nil, 0, fmt.Errorf("frame %d tokens: %w", p.frame, err)
 		}
-		durationID, err := argmax(logits[cfg.blank+1:])
+		duration, err := argmax(logits[cfg.blank+1:])
 		if err != nil {
-			return nil, 0, fmt.Errorf("frame %d durations: %w", frame, err)
+			return nil, 0, fmt.Errorf("frame %d durations: %w", p.frame, err)
 		}
-		duration := cfg.durations[durationID]
 		if token == cfg.blank && duration == 0 {
 			duration = 1
 		}
-		labelFrame := frame
-		frame += duration
+		unbiasedToken := token
+		if hints != nil && !unbiasedNext && (token != cfg.blank || len(hints.live) > 0) {
+			if token == cfg.blank {
+				token = hints.continueOverBlank(logits[:cfg.blank+1], cfg.blank)
+			} else {
+				token = hints.choose(logits[:cfg.blank], token)
+			}
+			if token != unbiasedToken && checkpoint == nil {
+				restore, err := decoder.checkpoint()
+				if err != nil {
+					return nil, 0, fmt.Errorf("checkpoint decoder at frame %d: %w", p.frame, err)
+				}
+				checkpoint = &hintCheckpoint{tdtProgress: p, live: slices.Clone(hints.live), restore: restore}
+			}
+		}
+		unbiasedNext = false
+		labelFrame := p.frame
+		p.frame += duration
 		if token == cfg.blank {
 			continue
 		}
-		tokens = append(tokens, token)
-		logProbSum += tokenLogProb(logits[:cfg.blank+1], token)
-		if labelFrame == lastFrame {
-			symbols++
+		if hints != nil {
+			completed, oldest := hints.accept(token, len(p.tokens))
+			if checkpoint != nil {
+				if completed >= 0 && completed <= len(checkpoint.tokens) {
+					checkpoint = nil
+				} else if oldest > len(checkpoint.tokens) {
+					if err := rollback(); err != nil {
+						return nil, 0, err
+					}
+					continue
+				}
+			}
+		}
+		p.tokens = append(p.tokens, token)
+		if token == unbiasedToken {
+			p.logProbSum += tokenLogProb(logits[:cfg.blank+1], token)
+			p.scoredTokens++
+		}
+		if labelFrame == p.lastFrame {
+			p.symbols++
 		} else {
-			lastFrame, symbols = labelFrame, 1
+			p.lastFrame, p.symbols = labelFrame, 1
 		}
 		if err := decoder.Accept(token); err != nil {
 			return nil, 0, fmt.Errorf("accept token %d at frame %d: %w", token, labelFrame, err)
 		}
-		if frame < frames && symbols >= cfg.maxSymbols && lastFrame == frame {
-			frame++
+		if p.frame < frames && p.symbols >= cfg.maxSymbols && p.lastFrame == p.frame {
+			p.frame++
 		}
 	}
-	return tokens, meanLogProb(logProbSum, len(tokens)), nil
+	if p.scoredTokens == 0 {
+		return p.tokens, 0, nil
+	}
+	return p.tokens, p.logProbSum / float64(p.scoredTokens), nil
 }
 
 func tokenLogProb(logits []float32, best int) float64 {
@@ -119,13 +197,6 @@ func tokenLogProb(logits []float32, best int) float64 {
 		sum += math.Exp(float64(logit) - maxLogit)
 	}
 	return -math.Log(sum)
-}
-
-func meanLogProb(sum float64, count int) float64 {
-	if count == 0 {
-		return 0
-	}
-	return sum / float64(count)
 }
 
 func argmax(values []float32) (int, error) {
