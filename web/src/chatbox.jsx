@@ -109,7 +109,7 @@ function createPreview(app, box, template) {
             if (sent !== wanted) continue;
             if (e.status) setError({ template: JSON.parse(sent).template, message: e.message });
             answered = e.status && e.status < 500 ? sent : null;
-            return false;
+            return !e.status;
           }
         }
       } finally {
