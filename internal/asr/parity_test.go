@@ -58,7 +58,6 @@ func readTestWAV(t *testing.T, dir, id string) []float32 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The parity fixture uses canonical PCM16 WAVs with a 44-byte header.
 	if len(data) < 44 || string(data[:4]) != "RIFF" || string(data[8:16]) != "WAVEfmt " ||
 		binary.LittleEndian.Uint32(data[16:20]) != 16 || binary.LittleEndian.Uint16(data[20:22]) != 1 ||
 		binary.LittleEndian.Uint16(data[22:24]) != 1 || binary.LittleEndian.Uint32(data[24:28]) != 16000 ||

@@ -41,8 +41,6 @@ const (
 	termBudget = 240
 )
 
-// budgetTerms keeps terms in list order within the translator's context budget.
-// It skips a term that does not fit and considers later terms.
 func budgetTerms(terms []glossary.Term) []glossary.Term {
 	var kept []glossary.Term
 	remaining := termBudget

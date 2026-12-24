@@ -47,7 +47,6 @@ func DefaultTranslator() string {
 	panic("catalog has no default translator")
 }
 
-// Japanese and English are the default spoken languages.
 const (
 	Japanese = "ja"
 	English  = "en"

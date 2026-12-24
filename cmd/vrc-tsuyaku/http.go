@@ -23,21 +23,17 @@ import (
 
 func (a *app) handler() http.Handler {
 	mux := http.NewServeMux()
-	// Return the plain-text license notices for the app and its dependencies.
 	mux.HandleFunc("GET /notices.txt", serveNotices)
 	// Return 202 and exit the app as Ctrl+C does.
 	mux.HandleFunc("POST /api/exit", a.handleExit)
 	// Report that a page is closing so the app can exit when no event stream remains.
 	mux.HandleFunc("POST /api/closing", a.handleClosing)
-	// Return the app snapshot used by the web page.
 	mux.HandleFunc("GET /api/state", a.handleState)
 	// Start this waiting instance beside the others and return its state.
 	mux.HandleFunc("POST /api/instance/start", a.handleStartInstance)
-	// Request a stop for one listed instance by slot.
 	mux.HandleFunc("POST /api/instance/stop/{slot}", a.handleStopInstance)
 	// Return each running flow's input level in dBFS after its first capture window.
 	mux.HandleFunc("GET /api/levels", a.handleLevels)
-	// Return microphone IDs and names.
 	mux.HandleFunc("GET /api/microphones", a.handleMicrophones)
 	mux.HandleFunc("POST /api/chatbox/preview", a.handleChatboxPreview)
 	mux.HandleFunc("POST /api/chatbox/{action}", a.handleChatbox)
@@ -60,17 +56,14 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("GET /api/events", a.streamEvents)
 	// Open the data folder ("data") or settings.yaml ("settings"). Write the current settings first if the file is missing.
 	mux.HandleFunc("POST /api/open/{target}", a.handleOpenTarget)
-	// Serve the embedded web page and its assets.
 	mux.Handle("/", http.FileServerFS(web.Files))
 	return guardLocalRequests(mux)
 }
 
-// guardLocalRequests prevents DNS rebinding by accepting only the listener's address or localhost with its port as Host.
-// It refuses cross-site and same-site Sec-Fetch-Site values on every method.
-// For methods other than GET and HEAD, a supplied Origin must be a single value equal to http:// followed by Host.
-// With a valid Host, a request that omits both headers passes because the app trusts programs on the same PC.
-// http.CrossOriginProtection exempts GET, HEAD and OPTIONS and leaves listener Host validation to the caller.
-// Its Origin fallback compares only the host.
+// guardLocalRequests checks Host to prevent DNS rebinding.
+// A request without Sec-Fetch-Site and Origin passes because the app trusts programs on the same PC.
+// http.CrossOriginProtection exempts GET, HEAD and OPTIONS, does not check Host, and its Origin
+// fallback compares only the host.
 func guardLocalRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

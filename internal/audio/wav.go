@@ -12,7 +12,7 @@ import (
 
 // RecordWAV writes a canonical 44-byte-header PCM16 WAV from source.
 // It records duration rounded down to a sample, clips samples to [-1, 1], and
-// rejects non-finite samples. RecordWAV does not close w.
+// rejects non-finite samples.
 // The caller must discard w's contents on error.
 func RecordWAV(ctx context.Context, source Source, duration time.Duration, w io.Writer) error {
 	count := int64(duration/time.Second)*SampleRate + int64(duration%time.Second)*SampleRate/int64(time.Second)

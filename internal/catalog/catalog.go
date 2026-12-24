@@ -10,15 +10,14 @@ import (
 
 // The HTTP API exposes these IDs for selecting downloadable artifacts.
 const (
-	Haas          = "haas-ja-v1.5-int8"
-	Parakeet      = "parakeet-tdt-0.6b-v2-int8"
-	ParakeetV3    = "parakeet-tdt-0.6b-v3-int8"
-	Silero        = "silero-vad-v6.2.3"
-	PLaMo         = "plamo-3-translate-2b-q4_k_m"
-	PLaMo08B      = "plamo-3-translate-0.8b-q4_k_m"
-	LlamaCPP      = "llama.cpp-b12201-cpu"
-	ONNXRuntime   = "onnxruntime-1.31.1-cpu"
-	plamoRevision = "784723518cc5a92bdca184a79b4b9934c9543b2d"
+	Haas        = "haas-ja-v1.5-int8"
+	Parakeet    = "parakeet-tdt-0.6b-v2-int8"
+	ParakeetV3  = "parakeet-tdt-0.6b-v3-int8"
+	Silero      = "silero-vad-v6.2.3"
+	PLaMo       = "plamo-3-translate-2b-q4_k_m"
+	PLaMo08B    = "plamo-3-translate-0.8b-q4_k_m"
+	LlamaCPP    = "llama.cpp-b12201-cpu"
+	ONNXRuntime = "onnxruntime-1.31.1-cpu"
 )
 
 // RetiredHaas is the previous installation directory, not a downloadable ID.
@@ -30,15 +29,14 @@ const PLaMoAcceptanceKey = "plamo-community-license@2026-11-17"
 //go:embed licenses/plamo-community.txt
 var plamoLicense string
 
-// License names a license and identifies the material it covers in Covers.
-// Text, when nonempty, holds the complete license for display before a download starts.
+// License holds the complete license in Text, when nonempty, for display before a download starts.
 type License struct {
 	Name, URL, Covers, Text, Credit string
 }
 
 // File is one installed regular file. Member is its exact archive path, or empty
-// for a plain download. Role identifies files consumed by the app, including the
-// server executable and runtime library. The Role fields in pins.go list the valid roles.
+// for a plain download. Role names the file for [Artifact.Path]. It is empty for a file
+// that the app does not open by path.
 type File struct {
 	Path, Role, Member, SHA256 string
 	Size                       int64
@@ -95,7 +93,7 @@ func Lookup(id, goos string) (Artifact, error) {
 	return a, nil
 }
 
-// List returns artifacts in ID order without opening files or making network requests.
+// List returns artifacts in ID order.
 func List(goos string) ([]Artifact, error) {
 	ids := make([]string, 0, len(artifacts))
 	for id := range artifacts {

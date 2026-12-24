@@ -24,7 +24,15 @@ import (
 // For noise, v2 scores "Mm-hmm." at -0.35 to -0.08. Any cutoff that keeps
 // its lowest-scoring "Yes." at -0.45 also keeps those noise transcripts.
 //
-// See decodeConfident for the cutoff sweep method.
+// Each count is transcripts below the cutoff out of all nonempty transcripts.
+// Short-answer counts use only correct transcripts. The sweep ran on the CPU with
+// English audio and amplifyPhrase gain: audiobook clips cut at pauses, 60 synthetic
+// chat sentences and 60 with avatar names (with and without hints). The synthetic sentences
+// were clean, with white noise 15 dB below speech, or after an Opus round trip. Synthesized short
+// answers were clean or with the same noise. Noise inputs were noise, hum, tones,
+// buzz, clicks, bursts and audiobook clips low-passed at 350 Hz. v2 still heard
+// words in the low-passed clips. Casual headset speech, human murmurs and v3
+// outside English are not covered.
 const parakeetMinConfidence = -0.7
 
 // Parakeet recognizes speech with the int8 Parakeet TDT 0.6B v2 or v3 networks.

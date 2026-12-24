@@ -23,7 +23,6 @@ import (
 const (
 	haasBlank = 3072
 
-	// Match NeMo's transcribe(), which pads clips shorter than one second with zeros on both sides.
 	haasMinAudioSamples = 16000
 
 	haasWidth = 640

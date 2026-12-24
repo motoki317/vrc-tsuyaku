@@ -79,11 +79,7 @@ func TestSileroProbabilities(t *testing.T) {
 	t.Logf("%d/%d windows within 1e-6; maximum absolute difference %.9g", len(ref.Probabilities), len(ref.Probabilities), maxDifference)
 }
 
-// TestSileroLifecycle checks session sharing and independent stream state.
-// VRC_TSUYAKU_TEST_ORT_LIB names the pinned ONNX Runtime CPU shared library.
-// VRC_TSUYAKU_TEST_SILERO_MODEL names the Silero VAD v6.2.3 ONNX graph.
-//
-//	nix develop -c go test ./internal/asr -run '^TestSileroLifecycle$' -v -count=1 -timeout=10m
+// See [TestSileroProbabilities] for the command. This test needs only the library and the model.
 func TestSileroLifecycle(t *testing.T) {
 	lib := requireEnv(t, "VRC_TSUYAKU_TEST_ORT_LIB")
 	modelPath := requireEnv(t, "VRC_TSUYAKU_TEST_SILERO_MODEL")

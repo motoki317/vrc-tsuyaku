@@ -29,7 +29,7 @@ type Info struct {
 	Started time.Time `json:"started"`
 }
 
-// Membership holds one slot until Close or process exit. Do not copy it.
+// Membership holds one slot until Close or process exit.
 type Membership struct {
 	mu   sync.Mutex
 	dir  string

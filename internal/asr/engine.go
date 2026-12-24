@@ -19,7 +19,7 @@ import (
 // concurrently. No state carries over between calls.
 // Transcribe's words parameter lists spellings to favour during recognition.
 // Transcribe returns an empty string and no error if the decoder emits no
-// tokens or the phrase's mean token log-probability falls below the threshold.
+// tokens or the mean log-probability of the tokens that hints did not change falls below the threshold.
 // Context cancellation takes effect between inference calls, so an active ONNX
 // call can delay it.
 type Recognizer interface {
@@ -45,7 +45,6 @@ func RuntimeResident() bool {
 }
 
 // Engine owns the process's ORT environment and all loaded model sessions.
-// Sessions run on the CPU.
 type Engine struct {
 	mu        sync.RWMutex
 	loads     sync.Mutex
@@ -201,8 +200,7 @@ func closeModels[K comparable, T interface{ close() }](cache map[K]*cachedModel[
 	}
 }
 
-// Serialize cache changes while allowing inference. The read lock keeps Close
-// from destroying the environment during session creation.
+// loads serializes cache changes and keeps Close out, while inference continues.
 func (e *Engine) beginLoad() error {
 	e.loads.Lock()
 	e.mu.RLock()
@@ -218,8 +216,7 @@ func (e *Engine) endLoad() {
 	e.loads.Unlock()
 }
 
-// checkAudio rejects a closed engine, a cancelled context, empty audio and
-// non-finite samples. The caller must hold the engine's read lock.
+// The caller must hold the engine's read lock.
 func (e *Engine) checkAudio(ctx context.Context, audio []float32) error {
 	if e.ort == nil {
 		return fmt.Errorf("ORT engine is closed")

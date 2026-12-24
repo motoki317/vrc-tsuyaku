@@ -2,7 +2,6 @@ package catalog
 
 import "runtime"
 
-// HaasFiles names the local files consumed by a Haas recognizer.
 type HaasFiles struct {
 	Window, Filterbank, Encoder, Decoder, Joint, Vocabulary string
 }
@@ -17,7 +16,6 @@ func HaasBundle(dir string) HaasFiles {
 	}
 }
 
-// ParakeetFiles names the local files consumed by a Parakeet int8 recognizer.
 type ParakeetFiles struct {
 	Features, Encoder, DecoderJoint, Vocabulary string
 }
@@ -31,10 +29,8 @@ func ParakeetBundle(id, dir string) ParakeetFiles {
 	}
 }
 
-// SileroModel names the local Silero VAD graph.
 func SileroModel(dir string) string { return modelPath(Silero, dir, "model") }
 
-// PLaMoModel names the local translation weights.
 func PLaMoModel(id, dir string) string { return modelPath(id, dir, "model") }
 
 // LlamaServer names the server executable for the current OS.

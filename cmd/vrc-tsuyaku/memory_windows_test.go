@@ -10,7 +10,6 @@ import (
 )
 
 func peakMemory() (uint64, uint64, error) {
-	// PeakWorkingSetSize is the peak resident working set in bytes.
 	// https://learn.microsoft.com/windows/win32/api/psapi/ns-psapi-process_memory_counters
 	memory := windows.NewLazySystemDLL("psapi.dll").NewProc("GetProcessMemoryInfo")
 	read := func(pid uint32) (uint64, error) {

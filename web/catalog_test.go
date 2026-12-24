@@ -15,9 +15,8 @@ import (
 	"unicode/utf8"
 )
 
-// The catalogs omit hint and description categories. instance.description is the
-// exception. The waiting modal must explain why the app is waiting.
-// A string that a usability test justifies goes in "note", with a "//note.NAME" key that names the finding.
+// instance.description is the only explaining string outside "note". It says what running both
+// apps costs and what the replace button does.
 var stringBudgets = map[string]int{
 	"label":                40,
 	"action":               48,

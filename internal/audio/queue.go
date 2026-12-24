@@ -8,7 +8,6 @@ import (
 
 var errCaptureOverflow = errors.New("audio capture buffer overflow")
 
-// captureQueueSamples bounds the backlog to one second of audio so a stalled consumer cannot grow the queue indefinitely.
 const captureQueueSamples = SampleRate
 
 // Bound queued audio by sample count, since packet sizes vary by device.

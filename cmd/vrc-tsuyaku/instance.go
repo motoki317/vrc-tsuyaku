@@ -23,9 +23,7 @@ const (
 type instanceStatus string
 
 const (
-	// instanceReady means this instance can start its flows.
-	instanceReady instanceStatus = ""
-	// instanceWaiting means this instance is waiting for other instances in its data directory.
+	instanceReady   instanceStatus = ""
 	instanceWaiting instanceStatus = "waiting"
 )
 
