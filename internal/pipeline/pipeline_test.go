@@ -582,8 +582,40 @@ func TestTemplateErrorContinuesToNextPhrase(t *testing.T) {
 	})
 }
 
+func TestTranslationErrorSkipsOnlyThatPhrase(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := fakeStages()
+		i := 0
+		s.Recognize = func(context.Context, []float32, PhraseSettings) (string, error) { i++; return fmt.Sprint(i), nil }
+		s.Translate = func(_ context.Context, text string, _ PhraseSettings) (string, error) {
+			if text == "2" {
+				return "", errors.New("incomplete translation")
+			}
+			return "translated " + text, nil
+		}
+		var sent []string
+		s.Send = func(_ context.Context, page string) error { sent = append(sent, page); return nil }
+		var log eventLog
+		s.Emit = log.emit
+		if err := Run(t.Context(), s); err != nil {
+			t.Fatal("one failed translation stopped the flow:", err)
+		}
+		failed := log.ofKind("error")
+		if len(failed) != 1 || failed[0].Text != "incomplete translation" || failed[0].Code != errcode.Unknown {
+			t.Fatalf("errors: %+v", failed)
+		}
+		if kinds := log.phraseKinds(failed[0].PhraseID); !reflect.DeepEqual(kinds, []string{"recognized", "error"}) {
+			t.Fatalf("failed phrase: %v", kinds)
+		}
+		// A message that joined phrases 1 and 3 would hide the gap between them.
+		if len(sent) != 2 || strings.Contains(sent[1], "translated 1") || !strings.Contains(sent[1], "translated 3") {
+			t.Fatalf("sent pages: %q", sent)
+		}
+	})
+}
+
 func TestFailureCancelsCapture(t *testing.T) {
-	for _, stage := range []string{"vad", "recognize", "translate", "send"} {
+	for _, stage := range []string{"vad", "recognize", "send"} {
 		t.Run(stage, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				s := fakeStages()
@@ -593,8 +625,6 @@ func TestFailureCancelsCapture(t *testing.T) {
 					s.Probability = func(context.Context, []float32) (float32, error) { return 0, want }
 				case "recognize":
 					s.Recognize = func(context.Context, []float32, PhraseSettings) (string, error) { return "", want }
-				case "translate":
-					s.Translate = func(context.Context, string, PhraseSettings) (string, error) { return "", want }
 				case "send":
 					s.Send = func(context.Context, string) error { return want }
 				}

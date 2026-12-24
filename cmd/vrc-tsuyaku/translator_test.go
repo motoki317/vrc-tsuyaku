@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -32,6 +33,46 @@ func testTranslator(t *testing.T) *translate.Supervisor {
 		t.Fatal(err)
 	}
 	return supervisor
+}
+
+func TestTranslatorExitEndsFlowThatSkipsFailedTranslations(t *testing.T) {
+	translator := testTranslator(t)
+	failed := make(chan struct{}, 1)
+	stages := pipeline.Stages{
+		Partials: new(pipeline.Partials), Priority: new(pipeline.Priority),
+		CutLevel: func() float64 { return 0 }, Meter: func(float64) {},
+		Source: recordingSource(func(ctx context.Context, consume func([]float32) error) error {
+			samples := make([]float32, 512*24)
+			for i := range 512 * 8 {
+				samples[i] = 1
+			}
+			if err := consume(samples); err != nil {
+				return err
+			}
+			<-ctx.Done()
+			return ctx.Err()
+		}),
+		Probability: func(_ context.Context, window []float32) (float32, error) { return window[0], nil },
+		Recognize:   func(context.Context, []float32, pipeline.PhraseSettings) (string, error) { return "text", nil },
+		Settings:    func() pipeline.PhraseSettings { return pipeline.PhraseSettings{SourceLang: "en", TargetLang: "ja"} },
+		Translate: func(context.Context, string, pipeline.PhraseSettings) (string, error) {
+			return "", errors.New("connection reset")
+		},
+		Emit: func(e pipeline.Event) {
+			if e.Kind == pipeline.KindError {
+				failed <- struct{}{}
+			}
+		},
+	}
+	ended := make(chan error, 1)
+	go func() { ended <- (&models{translator: translator}).run(t.Context(), stages) }()
+	<-failed
+	if err := translator.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-ended; errcode.Of(err) != errcode.TranslatorExited {
+		t.Fatalf("the flow ended with %v", err)
+	}
 }
 
 func TestTranslatorChangeRestartsBothFlows(t *testing.T) {

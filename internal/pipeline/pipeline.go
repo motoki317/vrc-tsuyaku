@@ -129,7 +129,9 @@ type Stages struct {
 // With Send, a template error skips that phrase's send and emits an error event.
 // Without Send, a template error emits no event, and no later phrase joins a message from before that phrase.
 // Reading time and the message that a phrase can join last for this Run only.
-// Run ignores draft errors. For other errors, it cancels every stage and waits for all stages to end.
+// Run ignores draft errors. A translation error skips that phrase and emits an error event, so the
+// caller must cancel ctx when the translator itself ends. The next phrase starts a new message.
+// For other errors, Run cancels every stage and waits for all stages to end.
 // Cancellation discards capture's queued audio, the partial VAD window and the
 // segmenter's pending phrase, along with phrases waiting for recognition or Send
 // and any skipped events the recognition stage has yet to reach.
@@ -184,7 +186,7 @@ type result struct {
 	id                    uint64
 	original, translation string
 	settings              PhraseSettings
-	followsSkip           bool
+	followsSkip, failed   bool
 }
 
 // Keep the queue short because each waiting phrase delays the newest subtitle
@@ -421,11 +423,15 @@ func translate(ctx context.Context, s Stages, texts <-chan result, translations 
 	for r := range texts {
 		translated, err := s.Translate(ctx, r.original, r.settings.forTranslation())
 		s.Priority.release(s.Partials, false)
-		if err != nil {
-			return err
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
 		}
-		r.translation = translated
-		s.Emit(Event{PhraseID: r.id, Kind: KindTranslated, Original: r.original, Text: translated, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang})
+		r.translation, r.failed = translated, err != nil
+		e := Event{PhraseID: r.id, Kind: KindTranslated, Original: r.original, Text: translated, SourceLang: r.settings.SourceLang, TargetLang: r.settings.TargetLang}
+		if r.failed {
+			e.Kind, e.Code, e.Text = KindError, errcode.Of(err), err.Error()
+		}
+		s.Emit(e)
 		select {
 		case translations <- r:
 		case <-ctx.Done():
@@ -483,8 +489,13 @@ func show(ctx context.Context, s Stages, phrases *phraseQueue, translations <-ch
 			return err
 		}
 		r := ready[0]
-		if r.followsSkip {
+		if r.followsSkip || r.failed {
 			display.breakJoin()
+		}
+		if r.failed {
+			phrases.pendingFinals.Add(-1)
+			ready = ready[1:]
+			continue
 		}
 		var err error
 		if s.Send != nil && s.WaitForToken != nil && (s.Chatbox == nil || s.Chatbox.Enabled()) {
