@@ -1,4 +1,4 @@
-// Command notices prepares the Go dependency and standard library licenses for
+// Command notices copies the license texts of the modules in go.mod for
 // embedding in the app.
 package main
 
@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"golang.org/x/mod/modfile"
@@ -16,10 +15,36 @@ import (
 )
 
 func main() {
-	if err := generate("go.mod", "cmd/vrc-tsuyaku/notices", runtime.Version(), moduleDirectory); err != nil {
+	if err := generate("go.mod", "cmd/vrc-tsuyaku/notices/modules"); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// generate replaces dest with one directory per module path. The app adds the
+// version from its build information.
+func generate(modPath, dest string) error {
+	data, err := os.ReadFile(modPath)
+	if err != nil {
+		return err
+	}
+	mods, err := modfile.Parse(modPath, data, nil)
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(dest); err != nil {
+		return err
+	}
+	for _, req := range mods.Require {
+		dir, err := moduleDirectory(req.Mod)
+		if err != nil {
+			return err
+		}
+		if err := copyLicenses(dir, filepath.Join(dest, filepath.FromSlash(req.Mod.Path))); err != nil {
+			return fmt.Errorf("%s: %w", req.Mod, err)
+		}
+	}
+	return nil
 }
 
 func moduleDirectory(mod module.Version) (string, error) {
@@ -38,93 +63,34 @@ func moduleDirectory(mod module.Version) (string, error) {
 	return downloaded.Dir, nil
 }
 
-func generate(modPath, dest, goVersion string, directory func(module.Version) (string, error)) error {
-	data, err := os.ReadFile(modPath)
-	if err != nil {
-		return err
-	}
-	mods, err := modfile.Parse(modPath, data, nil)
+func copyLicenses(source, dest string) error {
+	entries, err := os.ReadDir(source)
 	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(dest, 0755); err != nil {
 		return err
 	}
-	stage, err := os.MkdirTemp(dest, ".generate-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(stage)
-	if err := os.MkdirAll(filepath.Join(stage, "modules"), 0755); err != nil {
-		return err
-	}
-	for _, req := range mods.Require {
-		dir, err := directory(req.Mod)
+	licensed := false
+	for _, entry := range entries {
+		base := strings.ToUpper(entry.Name())
+		if i := strings.IndexAny(base, ".-_"); i >= 0 {
+			base = base[:i]
+		}
+		if entry.IsDir() || (base != "LICENSE" && base != "LICENCE" && base != "NOTICE") {
+			continue
+		}
+		text, err := os.ReadFile(filepath.Join(source, entry.Name()))
 		if err != nil {
 			return err
 		}
-		if err := copyLicenses(dir, filepath.Join(stage, "modules", filepath.FromSlash(req.Mod.String()))); err != nil {
-			return fmt.Errorf("%s: %w", req.Mod, err)
-		}
-	}
-	toolchain := module.Version{Path: "golang.org/toolchain", Version: "v0.0.1-" + goVersion + "." + runtime.GOOS + "-" + runtime.GOARCH}
-	goDir, err := directory(toolchain)
-	if err != nil {
-		return err
-	}
-	if err := copyFile(filepath.Join(goDir, "LICENSE"), filepath.Join(stage, "go", "LICENSE")); err != nil {
-		return err
-	}
-	for _, name := range []string{"modules", "go"} {
-		if err := os.RemoveAll(filepath.Join(dest, name)); err != nil {
+		if err := os.WriteFile(filepath.Join(dest, entry.Name()), text, 0644); err != nil {
 			return err
 		}
-		if err := os.Rename(filepath.Join(stage, name), filepath.Join(dest, name)); err != nil {
-			return err
-		}
+		licensed = licensed || (base != "NOTICE" && len(text) > 0)
+	}
+	if !licensed {
+		return fmt.Errorf("no license text in %s", source)
 	}
 	return nil
-}
-
-func copyLicenses(source, dest string) error {
-	entries, err := os.ReadDir(source)
-	if err != nil {
-		return err
-	}
-	found := false
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := strings.ToUpper(entry.Name())
-		base := name
-		if i := strings.IndexAny(name, ".-_"); i >= 0 {
-			base = name[:i]
-		}
-		if base != "LICENSE" && base != "LICENCE" && base != "NOTICE" {
-			continue
-		}
-		if err := copyFile(filepath.Join(source, entry.Name()), filepath.Join(dest, entry.Name())); err != nil {
-			return err
-		}
-		found = found || base != "NOTICE"
-	}
-	if !found {
-		return fmt.Errorf("no LICENSE file in module cache directory")
-	}
-	return nil
-}
-
-func copyFile(source, dest string) error {
-	data, err := os.ReadFile(source)
-	if err != nil {
-		return err
-	}
-	if len(data) == 0 {
-		return fmt.Errorf("empty license text: %s", source)
-	}
-	if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
-		return err
-	}
-	return os.WriteFile(dest, data, 0644)
 }

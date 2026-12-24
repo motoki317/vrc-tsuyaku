@@ -3,7 +3,7 @@
 These projects supply code, algorithms, file formats, ideas, icons, models, ONNX graphs or programs that vrc-tsuyaku uses.
 Neither the repository nor the executable includes the models, ONNX graphs or programs listed here.
 The app downloads the Haas and Parakeet conversions, the onnx-asr feature extractor for Parakeet v2, Silero VAD, PLaMo, ONNX Runtime and llama.cpp.
-The Go module entries say which modules ship in each OS's executable.
+The Go module entries say which modules ship in each OS's executable. `go.mod` and `web/package-lock.json` hold the versions of Go modules and npm packages.
 
 ## noctiluca
 
@@ -116,7 +116,7 @@ VRC Tsuyaku copies no Whisper source code.
 
 ## Gonum
 
-Both executables use [Gonum](https://gonum.org/) v0.18.0 for the Fourier transform in `internal/asr/mel.go`. [BSD-3-Clause license](cmd/vrc-tsuyaku/notices/modules/gonum.org/v1/gonum@v0.18.0/LICENSE).
+Both executables use [Gonum](https://gonum.org/) for the Fourier transform in `internal/asr/mel.go`. [BSD-3-Clause license](cmd/vrc-tsuyaku/notices/modules/gonum.org/v1/gonum/LICENSE).
 
 ## ONNX Runtime
 
@@ -124,10 +124,10 @@ Source: [microsoft/onnxruntime](https://github.com/microsoft/onnxruntime), versi
 
 The app downloads the CPU build of ONNX Runtime.
 
-`internal/asr` calls the runtime through the Go binding [getcharzp/onnxruntime_purego](https://github.com/getcharzp/onnxruntime_purego), version v1.28.0 (MIT).
-The binding depends on [ebitengine/purego](https://github.com/ebitengine/purego), version v0.9.0 (Apache-2.0). Both Go modules are compiled into the executable.
+`internal/asr` calls the runtime through the Go binding [getcharzp/onnxruntime_purego](https://github.com/getcharzp/onnxruntime_purego) (MIT).
+The binding depends on [ebitengine/purego](https://github.com/ebitengine/purego) (Apache-2.0). Both Go modules are compiled into the executable.
 
-Go module license texts: [onnxruntime_purego](cmd/vrc-tsuyaku/notices/modules/github.com/getcharzp/onnxruntime_purego@v1.28.0/LICENSE) and [purego](cmd/vrc-tsuyaku/notices/modules/github.com/ebitengine/purego@v0.9.0/LICENSE).
+Go module license texts: [onnxruntime_purego](cmd/vrc-tsuyaku/notices/modules/github.com/getcharzp/onnxruntime_purego/LICENSE) and [purego](cmd/vrc-tsuyaku/notices/modules/github.com/ebitengine/purego/LICENSE).
 
 ## onnx-asr
 
@@ -194,36 +194,36 @@ The Go standard library and runtime are compiled into the executable.
 
 ## jfreymuth/pulse
 
-Source: [jfreymuth/pulse](https://github.com/jfreymuth/pulse/tree/v0.1.1), version v0.1.1. License: MIT.
+Source: [jfreymuth/pulse](https://github.com/jfreymuth/pulse). License: MIT.
 
 `internal/audio/microphone_linux.go` calls the module's `proto` package. The file's `connectPulse` function reimplements Unix socket setup from `proto/connect.go`; upstream also accepts TCP servers.
 `microphone_linux.go` copies no upstream source code. This Go module is compiled into the Linux executable.
 
-[License text](cmd/vrc-tsuyaku/notices/modules/github.com/jfreymuth/pulse@v0.1.1/LICENSE).
+[License text](cmd/vrc-tsuyaku/notices/modules/github.com/jfreymuth/pulse/LICENSE).
 
 ## go-wca and go-ole
 
-Sources: [moutend/go-wca](https://github.com/moutend/go-wca/tree/v0.3.0), version v0.3.0, and [go-ole/go-ole](https://github.com/go-ole/go-ole/tree/v1.2.6), version v1.2.6. Both are MIT-licensed.
+Sources: [moutend/go-wca](https://github.com/moutend/go-wca) and [go-ole/go-ole](https://github.com/go-ole/go-ole). Both are MIT-licensed.
 
 `internal/audio/microphone_windows.go` calls WASAPI and COM through these Go modules, which are compiled into the Windows executable.
 
-License texts: [go-wca](cmd/vrc-tsuyaku/notices/modules/github.com/moutend/go-wca@v0.3.0/LICENSE) and [go-ole](cmd/vrc-tsuyaku/notices/modules/github.com/go-ole/go-ole@v1.2.6/LICENSE).
+License texts: [go-wca](cmd/vrc-tsuyaku/notices/modules/github.com/moutend/go-wca/LICENSE) and [go-ole](cmd/vrc-tsuyaku/notices/modules/github.com/go-ole/go-ole/LICENSE).
 
 ## golang.org/x/sys
 
-Source: [golang.org/x/sys](https://go.googlesource.com/sys), version v0.51.0. License: BSD-3-Clause.
+Source: [golang.org/x/sys](https://go.googlesource.com/sys). License: BSD-3-Clause.
 
 `internal/translate` calls the Windows process and job-object APIs, and `internal/audio/application_windows.go` calls process and COM activation APIs through this Go module, which is compiled into the Windows executable.
 
-[License text](cmd/vrc-tsuyaku/notices/modules/golang.org/x/sys@v0.51.0/LICENSE).
+[License text](cmd/vrc-tsuyaku/notices/modules/golang.org/x/sys/LICENSE).
 
 ## golang.org/x/mod
 
-Source: [golang.org/x/mod](https://go.googlesource.com/mod), version v0.44.0. License: BSD-3-Clause.
+Source: [golang.org/x/mod](https://go.googlesource.com/mod). License: BSD-3-Clause.
 
 `cmd/vrc-tsuyaku` validates and compares version strings through this Go module, which is compiled into the Windows and Linux executables.
 
-[License text](cmd/vrc-tsuyaku/notices/modules/golang.org/x/mod@v0.44.0/LICENSE).
+[License text](cmd/vrc-tsuyaku/notices/modules/golang.org/x/mod/LICENSE).
 
 ## PLaMo 3 Translate
 
@@ -243,10 +243,10 @@ The app shows "Built with PLaMo" in its UI and documentation.
 
 ## go.yaml.in/yaml/v3
 
-Source: [yaml/go-yaml](https://github.com/yaml/go-yaml/tree/v3.0.6), version v3.0.6. Licenses: MIT and Apache-2.0.
+Source: [yaml/go-yaml](https://github.com/yaml/go-yaml). Licenses: MIT and Apache-2.0.
 
 `internal/config` reads and writes YAML through this Go module, which is compiled into the executable.
-License texts: [LICENSE](cmd/vrc-tsuyaku/notices/modules/go.yaml.in/yaml/v3@v3.0.6/LICENSE) and [NOTICE](cmd/vrc-tsuyaku/notices/modules/go.yaml.in/yaml/v3@v3.0.6/NOTICE).
+License texts: [LICENSE](cmd/vrc-tsuyaku/notices/modules/go.yaml.in/yaml/v3/LICENSE) and [NOTICE](cmd/vrc-tsuyaku/notices/modules/go.yaml.in/yaml/v3/NOTICE).
 
 ## whispering-ui
 
@@ -264,8 +264,8 @@ Source: [lucide-static 1.60.0](https://www.npmjs.com/package/lucide-static/v/1.6
 
 ## Solid
 
-The frontend bundles three MIT-licensed packages from [Solid 2.0.1](https://github.com/solidjs/solid/tree/solid-js@2.0.1).
+The frontend bundles three MIT-licensed packages from [Solid](https://github.com/solidjs/solid).
 
-- [solid-js 2.0.1 license](cmd/vrc-tsuyaku/notices/other/solid-js@2.0.1/LICENSE)
-- [@solidjs/web 2.0.1 license](cmd/vrc-tsuyaku/notices/other/@solidjs/web@2.0.1/LICENSE)
-- [@solidjs/signals 2.0.1 license](cmd/vrc-tsuyaku/notices/other/@solidjs/signals@2.0.1/LICENSE)
+- [solid-js license](cmd/vrc-tsuyaku/notices/npm/solid-js/LICENSE)
+- [@solidjs/web license](cmd/vrc-tsuyaku/notices/npm/@solidjs/web/LICENSE)
+- [@solidjs/signals license](cmd/vrc-tsuyaku/notices/npm/@solidjs/signals/LICENSE)
