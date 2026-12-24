@@ -308,7 +308,13 @@ export function DownloadDialogs({ app, downloads: d }) {
           <button type="button" class="button secondary" onClick={() => license.close()}>
             {app.t('action.cancel')}
           </button>
-          <button type="button" id="license-accept" class="button" disabled={busy()} onClick={accept}>
+          <button
+            type="button"
+            id="license-accept"
+            class="button"
+            aria-disabled={busy() ? 'true' : undefined}
+            onClick={accept}
+          >
             {!d.license()?.renewal && <Icon name="download" />}
             <span>{app.t(d.license()?.renewal ? 'action.accept' : 'action.acceptDownload')}</span>
           </button>

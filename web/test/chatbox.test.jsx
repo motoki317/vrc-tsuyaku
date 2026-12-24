@@ -357,3 +357,23 @@ test('the heading check changes delivery without saving settings', async () => {
   flush();
   expect(box.checked).toBe(true);
 });
+
+test('the heading check stays focusable and ignores a second press while its request is pending', async () => {
+  const box = document.querySelector('[aria-labelledby="chatbox-heading"]'),
+    reply = Promise.withResolvers(),
+    request = vi.fn(() => reply.promise);
+  vi.stubGlobal('fetch', request);
+  box.focus();
+  box.click();
+  await settle();
+  expect(box.disabled).toBe(false);
+  expect(box.getAttribute('aria-disabled')).toBe('true');
+  box.click();
+  await settle();
+  expect(request).toHaveBeenCalledOnce();
+  reply.resolve(response({ ...state, chatbox: false }));
+  await settle();
+  expect(box.checked).toBe(false);
+  expect(box.getAttribute('aria-disabled')).toBeNull();
+  expect(document.activeElement).toBe(box);
+});
