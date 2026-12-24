@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -273,9 +274,10 @@ func publish(root *os.Root, stage, id string) error {
 	return nil
 }
 
-// CheckInstalled hashes every required file without network access. Hashing large models
-// can take seconds, so cache the startup result for the UI and flow starts.
-// A nil Download result already establishes the installed state without another hash check.
+// CheckInstalled verifies every required file without network access. It hashes a file only if
+// the file's modification time or catalog hash differs from the last successful check. Hashing
+// large models can take minutes, so cache the startup result for the UI and flow starts.
+// A nil Download result already establishes the installed state without another check.
 // CheckInstalled returns false for missing or corrupt files and for Linux
 // executables without execute permission. After verification it also retires the previous
 // Haas installation. A cleanup failure returns true and ErrCleanup.
@@ -311,6 +313,7 @@ func (m *Manager) check(ctx context.Context, a catalog.Artifact) (bool, error) {
 		return false, err
 	}
 	defer root.Close()
+	recorded, verified := loadVerified(root), make(map[string]verifiedFile)
 	for _, s := range a.Sources {
 		for _, f := range s.Files {
 			file, err := root.Open(f.Path)
@@ -330,7 +333,10 @@ func (m *Manager) check(ctx context.Context, a catalog.Artifact) (bool, error) {
 				file.Close()
 				return false, nil
 			}
-			err = verifyCopy(ctx, nil, file, f.Size, f.SHA256)
+			verified[f.Path] = newVerifiedFile(f, info)
+			if recorded[f.Path] != verified[f.Path] {
+				err = verifyCopy(ctx, nil, file, f.Size, f.SHA256)
+			}
 			closeErr := file.Close()
 			if errors.Is(err, errIntegrity) {
 				return false, closeErr
@@ -339,6 +345,9 @@ func (m *Manager) check(ctx context.Context, a catalog.Artifact) (bool, error) {
 				return false, errors.Join(err, closeErr)
 			}
 		}
+	}
+	if !maps.Equal(recorded, verified) {
+		saveVerified(root, verified)
 	}
 	return true, m.retirePrevious(a.ID)
 }

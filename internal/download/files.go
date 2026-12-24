@@ -86,6 +86,7 @@ func (m *Manager) prepare(ctx context.Context, work *os.Root, a catalog.Artifact
 		return err
 	}
 	defer files.Close()
+	verified := make(map[string]verifiedFile)
 	p := Progress{ArtifactID: a.ID, Phase: PhaseDownload}
 	for _, s := range a.Sources {
 		p.Total += s.Size
@@ -111,7 +112,15 @@ func (m *Manager) prepare(ctx context.Context, work *os.Root, a catalog.Artifact
 				return err
 			}
 		}
+		for _, f := range s.Files {
+			info, err := files.Stat(f.Path)
+			if err != nil {
+				return err
+			}
+			verified[f.Path] = newVerifiedFile(f, info)
+		}
 	}
+	saveVerified(files, verified)
 	return nil
 }
 

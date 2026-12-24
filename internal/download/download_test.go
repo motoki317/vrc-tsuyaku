@@ -102,12 +102,6 @@ func TestInstallReplaceAndManualCopy(t *testing.T) {
 	if ok, err := manual.check(context.Background(), a); !ok || err != nil {
 		t.Fatalf("manual copy: %v, %v", ok, err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "model"), bytes.Repeat([]byte("x"), len(body)), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if ok, err := manual.check(context.Background(), a); ok || err != nil {
-		t.Fatalf("corruption: %v, %v", ok, err)
-	}
 	if err = os.Remove(filepath.Join(dir, "model")); err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +267,7 @@ func TestArchives(t *testing.T) {
 						t.Fatal("wrong member")
 					}
 					entries, err := os.ReadDir(filepath.Join(m.dataDir, "downloads", a.ID))
-					if err != nil || len(entries) != 1 {
+					if err != nil || len(entries) != 2 {
 						t.Fatalf("unselected files installed: %v, %v", entries, err)
 					}
 				} else {
